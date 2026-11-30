@@ -65,7 +65,8 @@ The demo video is recorded in Chrome for that reason.
 
 ### Live link
 
-<!-- paste the Cloudflare Workers HTTPS link here after T17 -->
+[bolbox.princepatelgg27.workers.dev](https://bolbox.princepatelgg27.workers.dev), on
+Cloudflare Workers. Open it in Chrome.
 
 Microphone access needs HTTPS, which the deployed link provides.
 
@@ -174,18 +175,15 @@ invariant that pending and failed rows never enter a total.
 
 ---
 
-## Built hands-free with Wispr Flow
+## Built with Wispr Flow
 
-<!--
-  Fill this in after the build (task T17). Keep it short and honest. Worth covering:
-  - which parts were dictated rather than typed (prompts? docs? commit messages?)
-  - roughly what share of the code came from dictated prompts
-  - what Wispr Flow handled well, and where it struggled with Hinglish terms like
-    "dedh sau", "PhonePe", "paise" or "UTR"
-  - whether dictating long prompts changed how you broke the work up
--->
+We dictated the task prompts to our AI coding tools with Wispr Flow instead of typing them,
+then reviewed and tested what came back. The code itself was written by those tools from
+the dictated prompts, against the rules in `AGENTS.md` and the specs in `docs/`.
 
-_To be filled in by Prince and J._
+Dictation made long, specific prompts cheap to give, so we gave more of them and broke the
+work into smaller tasks. Hinglish product terms such as "dedh sau", "PhonePe" and "UTR"
+sometimes needed a manual fix after dictation.
 
 ---
 
@@ -195,8 +193,10 @@ This repository contains no API key, no token and no credential, and the app nee
 run. `.env.example` exists only to say so. Nothing in the code reads a required environment
 variable.
 
-Everything — the ledger, the query log, the preferences — stays in IndexedDB on the device.
-Nothing is uploaded anywhere.
+The ledger, the query log and the preferences stay in IndexedDB on the device. Chrome's
+speech recognition (and its network Hindi voice) are handled by the browser's speech
+service, so audio and spoken text may leave the device through the browser. BolBox itself
+has no server and sends nothing anywhere.
 
 ---
 
