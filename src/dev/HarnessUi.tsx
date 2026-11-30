@@ -1,4 +1,155 @@
 // J's lane: component sections (T11a-T14). Append-only.
+// Sample rows are typed by hand from ARCHITECTURE §7, because the real ledger (T1) may not
+// be merged yet. They are NOT the real ledger.
+import { useState, type ReactNode } from 'react';
+import CounterMirror, { type LedgerSource } from '../components/CounterMirror';
+import type { Lang, PaymentEvent, PspApp, TxnStatus } from '../types';
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const IST_OFFSET = 330 * MIN;
+
+function istDayBounds(nowMs: number): { start: number; end: number } {
+  const start = Math.floor((nowMs + IST_OFFSET) / DAY) * DAY - IST_OFFSET;
+  return { start, end: start + DAY - 1 };
+}
+
+type SeedRow = [rupees: number, psp: PspApp, payer: string, minutes: number, utr: string];
+
+const QUERY_ROWS: SeedRow[] = [
+  [180, 'GPay', 'Suresh Kumar', 2, '431215670411'],
+  [150, 'PhonePe', 'Ramesh Gupta', 7, '431215672289'],
+  [150, 'GPay', 'Meena Devi', 11, '431215673377'],
+  [250, 'PhonePe', 'Anita Verma', 6, '431215674812'],
+  [120, 'Paytm', 'Priya Nair', 1, '431215675903'],
+  [60, 'BHIM', 'Imran Shaikh', 12, '431215676140'],
+];
+
+const FILLER_ROWS: SeedRow[] = [
+  [40, 'GPay', 'Shabana Qureshi', 40, '431215680017'],
+  [110, 'PhonePe', 'Deepak Yadav', 55, '431215680128'],
+  [30, 'Paytm', 'Lakshmi Iyer', 70, '431215680239'],
+  [160, 'GPay', 'Harpreet Kaur', 95, '431215680345'],
+  [220, 'PhonePe', 'Mohd Irfan', 130, '431215680456'],
+  [75, 'BHIM', 'Sunita Bisht', 165, '431215680567'],
+  [140, 'GPay', 'Vikas Chauhan', 200, '431215680678'],
+  [80, 'Paytm', 'Reena Das', 240, '431215680789'],
+  [260, 'PhonePe', 'Gopal Mehta', 300, '431215680890'],
+  [20, 'GPay', 'Farida Begum', 360, '431215680901'],
+];
+
+// minutes after yesterday's IST midnight
+const YESTERDAY_ROWS: SeedRow[] = [
+  [90, 'PhonePe', 'Kavita Rao', 11 * 60 + 20, '430915671021'],
+  [310, 'GPay', 'Arun Pillai', 16 * 60 + 45, '430915672064'],
+];
+
+function maskVpa(payer: string): string {
+  return `${payer.split(' ')[0].toLowerCase().slice(0, 5)}***@okaxis`;
+}
+
+let sampleSeq = 0;
+
+function sampleRow(rupees: number, psp: PspApp, payer: string, ts: number, utr: string | null,
+  status: TxnStatus = 'RECEIVED'): PaymentEvent {
+  sampleSeq += 1;
+  return {
+    event_id: `sample-${sampleSeq}`,
+    utr,
+    amount_paise: rupees * 100,
+    payer_name: payer,
+    payer_vpa_masked: maskVpa(payer),
+    psp_app: psp,
+    status,
+    source_trust: 'SIMULATED',
+    timestamp_ist: ts,
+    announced_at: null,
+  };
+}
+
+function buildSampleRows(now: number): PaymentEvent[] {
+  const { start } = istDayBounds(now);
+  return [
+    ...QUERY_ROWS.map(([r, p, n, m, u]) => sampleRow(r, p, n, now - m * MIN, u)),
+    ...FILLER_ROWS.map(([r, p, n, m, u]) => sampleRow(r, p, n, Math.max(now - m * MIN, start + MIN), u)),
+    ...YESTERDAY_ROWS.map(([r, p, n, m, u]) => sampleRow(r, p, n, start - DAY + m * MIN, u)),
+  ];
+}
+
+type SampleLedger = {
+  source: LedgerSource;
+  rows(): PaymentEvent[];
+  add(e: PaymentEvent): void;
+  reset(): void;
+};
+
+function createSampleLedger(): SampleLedger {
+  let rows = buildSampleRows(Date.now());
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
+  const source: LedgerSource = {
+    async allRows(limit) {
+      return [...rows].sort((a, b) => b.timestamp_ist - a.timestamp_ist).slice(0, limit);
+    },
+    async summary(from, to, psp) {
+      const hit = rows.filter((r) => r.status === 'RECEIVED' && r.timestamp_ist >= from
+        && r.timestamp_ist <= to && (!psp || r.psp_app === psp));
+      return { count: hit.length, paise: hit.reduce((s, r) => s + r.amount_paise, 0) };
+    },
+    istDayBounds,
+    subscribe(cb) {
+      listeners.add(cb);
+      return () => { listeners.delete(cb); };
+    },
+  };
+  return {
+    source,
+    rows: () => rows,
+    add(e) { rows = [...rows, e]; notify(); },
+    reset() { rows = buildSampleRows(Date.now()); notify(); },
+  };
+}
+
+function HarnessSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="my-6 border-t-4 border-slate-300 pt-2">
+      <h3 className="px-4 text-sm font-bold uppercase tracking-wide text-slate-500">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+// ---- T11a: CounterMirror shell ----
+function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
+  const [muted, setMuted] = useState(false);
+  const [lang, setLang] = useState<Lang>('hi');
+  return (
+    <HarnessSection title="T11a CounterMirror — sample rows, expect 16 payment aaj, ₹2,045">
+      <CounterMirror
+        voiceState="IDLE_LISTENING"
+        transcript=""
+        muted={muted}
+        lang={lang}
+        highlightIds={[]}
+        banner={null}
+        onToggleMute={() => setMuted((m) => !m)}
+        onToggleLang={() => setLang((l) => (l === 'hi' ? 'en' : 'hi'))}
+        source={sample.source}
+      >
+        <div className="rounded-xl border border-dashed border-slate-400 p-4 text-sm text-slate-600">
+          Simulator drawer slot (T2)
+        </div>
+      </CounterMirror>
+    </HarnessSection>
+  );
+}
+
 export default function HarnessUi() {
-  return <section><h2>UI</h2></section>;
+  const [sample] = useState(createSampleLedger);
+  return (
+    <section>
+      <h2>UI</h2>
+      <SectionCounterMirror sample={sample} />
+    </section>
+  );
 }
