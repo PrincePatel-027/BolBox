@@ -65,9 +65,20 @@ The demo video is recorded in Chrome for that reason.
 
 ### Live link
 
-<!-- paste the Vercel HTTPS link here after T17 -->
+<!-- paste the Cloudflare Workers HTTPS link here after T17 -->
 
 Microphone access needs HTTPS, which the deployed link provides.
+
+### Deploy
+
+BolBox runs on Cloudflare Workers as static assets only, with no Worker code and no
+secrets. `wrangler.jsonc` serves the built `./dist` folder and falls back to `index.html`
+for any unknown path, so the single-page app loads from any URL.
+
+```bash
+npm run build
+npx wrangler deploy
+```
 
 ---
 
@@ -135,7 +146,8 @@ The two real paths, both after the hackathon:
 React 19 · TypeScript · Vite · Tailwind CSS · Dexie (IndexedDB) · Web Speech API
 (recognition + synthesis) · Web Audio API for the chimes · Vitest.
 
-No backend. No database server. No API keys. Deployed as a static build on Vercel.
+No backend. No database server. No API keys. Deployed as static assets on Cloudflare
+Workers (`wrangler.jsonc`).
 
 ### Tests
 
