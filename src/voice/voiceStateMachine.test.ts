@@ -1,10 +1,220 @@
-import { describe, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COOLDOWN_MS, type PaymentEvent, type VoiceState } from '../types';
+import type { QueueItem, Speaker } from '../audio/announceQueue';
+import { allRows, resetToSeed } from '../data/ledgerDb';
+import type { Recognizer } from './recognition';
+import { createVoiceStateMachine } from './voiceStateMachine';
+
+const NOW = Date.UTC(2026, 10, 30, 8, 30); // 14:00 IST
+
+class FakeRecognizer implements Recognizer {
+  lang: 'hi-IN' | 'en-IN' = 'hi-IN';
+  running = false;
+  starts = 0;
+  aborts = 0;
+  onInterim: ((t: string) => void) | null = null;
+  onFinal: ((t: string) => void) | null = null;
+  onEnd: (() => void) | null = null;
+  onError: ((c: string) => void) | null = null;
+  start() { if (!this.running) { this.running = true; this.starts++; } }
+  abort() { this.aborts++; this.end(); }
+  isRunning() { return this.running; }
+  end() { if (this.running) { this.running = false; this.onEnd?.(); } }
+  say(t: string) { this.onFinal?.(t); }
+}
+
+/** Each play() waits until finish() is called. */
+class FakeSpeaker implements Speaker {
+  items: QueueItem[] = [];
+  private pending: (() => void)[] = [];
+  play(item: QueueItem) {
+    this.items.push(item);
+    return new Promise<void>((res) => this.pending.push(res));
+  }
+  finish() { this.pending.shift()?.(); }
+}
+
+function payment(over: Partial<PaymentEvent> = {}): PaymentEvent {
+  return {
+    event_id: `t-${Math.random()}`, utr: '431215699999', amount_paise: 18000, payer_name: 'Suresh Kumar',
+    payer_vpa_masked: 'suresh***@okaxis', psp_app: 'GPay', status: 'RECEIVED',
+    source_trust: 'SIMULATED', timestamp_ist: Date.now(), announced_at: null, ...over,
+  };
+}
+
+// Real timers would let fake-indexeddb run; only Date and setTimeout are faked here.
+const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+// setImmediate is not faked and lets fake-indexeddb finish its work (Node global, no @types/node).
+const realImmediate = (globalThis as unknown as { setImmediate: (fn: () => void) => void }).setImmediate;
+async function until(cond: () => boolean, label: string) {
+  for (let i = 0; i < 200 && !cond(); i++) await new Promise<void>((r) => realImmediate(r));
+  if (!cond()) throw new Error(`timed out waiting for ${label}`);
+}
+
+let rec: FakeRecognizer;
+let speaker: FakeSpeaker;
+let states: VoiceState[];
+
+function setup(withSpeaker = true) {
+  rec = new FakeRecognizer();
+  speaker = new FakeSpeaker();
+  const m = createVoiceStateMachine({ recognizer: rec, speaker: withSpeaker ? speaker : undefined });
+  states = [];
+  m.onStateChange((s) => states.push(s));
+  m.start();
+  return m;
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(NOW);
+  await resetToSeed();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('voiceStateMachine (T10, fake recogniser and fake speaker)', () => {
-  it.todo('an untriggered transcript leaves IDLE_LISTENING and restarts the recogniser');
-  it.todo('a voice mute reaches MUTED with the recogniser still running');
-  it.todo('"BolBox, bolo" returns MUTED -> IDLE_LISTENING');
-  it.todo('a speaker whose onend never fires still reaches COOLDOWN_GUARD via the watchdog');
-  it.todo('a payment in MUTED is inserted silently');
-  it.todo('a chip during an announcement queues its reply behind it');
+  it('an untriggered transcript leaves IDLE_LISTENING and restarts the recogniser', async () => {
+    const m = setup();
+    const lines: string[] = [];
+    m.onTranscript((l) => lines.push(l));
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect(rec.starts).toBe(1);
+
+    await m.handleTranscript('abhi 180 aaya kya', 'mic');
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect(speaker.items).toHaveLength(0);
+    expect(lines).toContain('abhi 180 aaya kya — ignored (no trigger word)');
+
+    rec.end(); // Chrome ends the session; the machine brings the mic back
+    await tick(1000);
+    expect(rec.starts).toBe(2);
+    expect(rec.isRunning()).toBe(true);
+  });
+
+  it('a voice mute reaches MUTED with the recogniser still running', async () => {
+    const m = setup();
+    await m.handleTranscript('BolBox, chup ho jao', 'mic');
+    expect(m.getState()).toBe('SPEAKING_RESPONSE');
+    expect(rec.isRunning()).toBe(false); // gated while speaking
+    expect(speaker.items[0].text).toBe('BolBox chup. Phir bolne ke liye bolo BolBox bolo.');
+    expect(m.isMuted()).toBe(false); // confirmation first, then mute (D14)
+
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    expect(m.isMuted()).toBe(true);
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('MUTED');
+    expect(rec.isRunning()).toBe(true);
+
+    // a muted query shows in the strip and plays nothing
+    await m.handleTranscript('BolBox, aaj ka total kitna hua', 'mic');
+    expect(speaker.items).toHaveLength(1);
+    expect(m.getState()).toBe('MUTED');
+  });
+
+  it('"BolBox, bolo" returns MUTED -> IDLE_LISTENING', async () => {
+    const m = setup();
+    await m.handleTranscript('BolBox, chup ho jao', 'mic');
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('MUTED');
+
+    await m.handleTranscript('BolBox, bolo', 'mic');
+    expect(m.isMuted()).toBe(false);
+    expect(speaker.items[1].text).toBe('Theek hai.');
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect(rec.isRunning()).toBe(true);
+  });
+
+  it('a speaker whose onend never fires still reaches COOLDOWN_GUARD via the watchdog', async () => {
+    // Real queue + real ttsEngine.speak(); speechSynthesis never calls onend.
+    const cancel = vi.fn();
+    vi.stubGlobal('speechSynthesis', { speak: () => {}, cancel, getVoices: () => [] });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { onend = null; onerror = null; constructor(public text: string) {} });
+    const m = setup(false);
+    await m.handleTranscript('BolBox, abhi 500 rupaye aaya kya', 'mic');
+    await until(() => m.getState() === 'SPEAKING_RESPONSE', 'speaking');
+    const text = 'Savdhaan! Pichle 15 minute mein 500 rupaye ka koi payment nahi aaya. Apna UPI app check karein.';
+    await tick(2000 + 90 * text.length);
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    expect(cancel).toHaveBeenCalled();
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect(rec.isRunning()).toBe(true);
+  });
+
+  it('a payment in MUTED is inserted silently', async () => {
+    const m = setup();
+    await m.handleTranscript('BolBox, chup ho jao', 'mic');
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    await tick(COOLDOWN_MS);
+
+    const e = payment({ event_id: 'muted-1' });
+    await m.handlePaymentEvent(e);
+    expect(speaker.items).toHaveLength(1); // only the mute confirmation
+    expect(m.getState()).toBe('MUTED');
+    const stored = (await allRows(100)).find((r) => r.event_id === 'muted-1');
+    expect(stored?.announced_at).toBeNull();
+  });
+
+  it('a chip during an announcement queues its reply behind it', async () => {
+    const m = setup();
+    await m.handlePaymentEvent(payment({ event_id: 'pay-1' }));
+    expect(m.getState()).toBe('ANNOUNCING_PAYMENT');
+    expect(speaker.items[0]).toMatchObject({ kind: 'payment', text: '180 rupaye mile — GPay, Suresh Kumar.', chime: 'confirm' });
+    expect(rec.isRunning()).toBe(false);
+
+    await m.handleTranscript('BolBox, aaj ka total kitna hua', 'chip');
+    expect(m.getState()).toBe('ANNOUNCING_PAYMENT'); // state left alone
+    expect(speaker.items).toHaveLength(1); // the reply waits
+
+    speaker.finish();
+    await until(() => speaker.items.length === 2, 'reply');
+    expect(speaker.items[1]).toMatchObject({ kind: 'reply', text: 'Aaj 17 payment mein 2225 rupaye aaye hain.' });
+    expect(m.getState()).toBe('SPEAKING_RESPONSE');
+    const row = (await allRows(100)).find((r) => r.event_id === 'pay-1');
+    expect(row?.announced_at).toBe(NOW);
+
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    expect(rec.isRunning()).toBe(false); // still gated during cooldown
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('IDLE_LISTENING');
+  });
+
+  it('a not-found reply carries the caution chime; REPEAT says the last reply again', async () => {
+    const m = setup();
+    const results: string[] = [];
+    m.onResult((r) => results.push(r.kind));
+    await m.handleTranscript('BolBox, abhi 500 rupaye aaya kya', 'text');
+    expect(speaker.items[0].chime).toBe('caution');
+    expect(results).toEqual(['AMOUNT_NOT_FOUND']);
+    speaker.finish();
+    await m.handleTranscript('BolBox, phir se bolo', 'text');
+    await until(() => speaker.items.length === 2, 'repeat');
+    expect(speaker.items[1].text).toBe(speaker.items[0].text);
+  });
+
+  it('two network errors fall back to text only, and chips still answer', async () => {
+    const m = setup();
+    rec.onError?.('network');
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    rec.onError?.('network');
+    expect(m.getState()).toBe('FALLBACK_TEXT_ONLY');
+    await m.handleTranscript('BolBox, last payment dobara bolo', 'chip');
+    expect(speaker.items[0].text).toBe('Aakhiri payment 1 minute pehle Priya Nair se 120 rupaye Paytm par aaya.');
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('FALLBACK_TEXT_ONLY');
+    expect(rec.isRunning()).toBe(false);
+  });
 });
