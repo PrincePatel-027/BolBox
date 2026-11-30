@@ -345,7 +345,7 @@ goes in the deck or the video.** Do not say any of them on camera unverified.
 
 | Claim | Status |
 |---|---|
-| UPI did 25.47 billion transactions worth ₹31.53 lakh crore in Oct 2026 | verify before using |
+| About 20 billion UPI transactions worth about Rs 25 lakh crore in August 2025 (Wikipedia, citing NPCI) | sourced |
 | App share Sep 2026: PhonePe 45.57%, GPay 32.23%, Paytm 8.1% | verify before using |
 | Roughly 2 crore physical soundboxes deployed in India | verify before using |
 | Legacy soundbox rental ₹100–125/month + 18% GST | verify before using |

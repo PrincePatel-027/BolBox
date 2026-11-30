@@ -1,10 +1,12 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
-import { ChevronUpIcon } from './icons';
+import { useId, useState, type FormEvent } from 'react';
+import type { VoiceState } from '../types';
 
 export type QuickSpeakProps = {
   handleTranscript: (text: string) => void;
   // true when !isSupported() || micLikelyBlocked(); App computes it (T15)
   micUnavailable: boolean;
+  /** Drives the mic indicator. The state machine owns the mic, so this only shows its state. */
+  voiceState?: VoiceState;
 };
 
 // docs/TASKS.md T14, verbatim. Each starts with the trigger word on purpose.
@@ -19,15 +21,34 @@ export const CHIPS = [
 
 const MIC_NOTE = 'Mic needs Chrome. Brave and Firefox block speech recognition — use these instead.';
 
-// On phones it docks just above CounterMirror's 64 px tab bar; inline from lg up.
-export default function QuickSpeak({ handleTranscript, micUnavailable }: QuickSpeakProps) {
-  const [open, setOpen] = useState(micUnavailable);
+function micStatus(voiceState: VoiceState | undefined, micUnavailable: boolean): { word: string; live: boolean } {
+  if (micUnavailable || voiceState === 'FALLBACK_TEXT_ONLY') return { word: 'Mic off. Type or tap below.', live: false };
+  switch (voiceState) {
+    case 'IDLE_LISTENING': return { word: 'Listening. Say “BolBox, …”', live: true };
+    case 'MUTED': return { word: 'Listening, sound muted. Say “BolBox, bolo”', live: true };
+    case 'ANNOUNCING_PAYMENT':
+    case 'SPEAKING_RESPONSE':
+    case 'COOLDOWN_GUARD': return { word: 'Mic paused while BolBox speaks', live: false };
+    case 'RESOLVING_LEDGER': return { word: 'Checking the ledger', live: false };
+    default: return { word: 'Mic starts with the shift', live: false };
+  }
+}
+
+function MicGlyph({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7" aria-hidden="true">
+      <rect x="9" y="3.75" width="6" height="10.5" rx="3" />
+      <path d="M6 11.25a6 6 0 0012 0M12 17.25v3" />
+      {off && <path d="M4.5 4.5l15 15" />}
+    </svg>
+  );
+}
+
+// "Ask BolBox": mic state, the six suggestions and the text box, always visible.
+export default function QuickSpeak({ handleTranscript, micUnavailable, voiceState }: QuickSpeakProps) {
   const [text, setText] = useState('');
   const inputId = useId();
-
-  useEffect(() => {
-    if (micUnavailable) setOpen(true);
-  }, [micUnavailable]);
+  const mic = micStatus(voiceState, micUnavailable);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -37,57 +58,56 @@ export default function QuickSpeak({ handleTranscript, micUnavailable }: QuickSp
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-dock px-2 pb-2 lg:static lg:p-0">
-      <div className="mx-auto max-w-3xl rounded-card border border-line bg-raised shadow-toast lg:shadow-card">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          className="press flex min-h-12 w-full items-center justify-between rounded-card px-4 text-left"
-        >
-          <span className="text-body-lg font-medium text-fg">Quick-Speak</span>
-          <ChevronUpIcon
-            className={`h-5 w-5 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none ${open ? '' : 'rotate-180'}`}
-          />
-        </button>
+    <div>
+      <h2 className="text-body-lg font-medium text-fg">Ask BolBox</h2>
 
-        {open && (
-          <div className="max-h-[50dvh] overflow-y-auto border-t border-line px-4 pb-4 pt-4">
-            {micUnavailable && (
-              <p className="mb-4 rounded-inner border border-wait/40 bg-wait/10 px-4 py-2 text-label text-fg">{MIC_NOTE}</p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {CHIPS.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => handleTranscript(label)}
-                  className="press min-h-12 rounded-full border border-line bg-card px-4 py-2 text-left text-body text-fg hover:border-muted/60"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <form onSubmit={submit} className="mt-4">
-              <label htmlFor={inputId} className="text-label font-medium text-muted">
-                Likh kar poochhiye (BolBox se shuru karein)
-              </label>
-              <div className="mt-2 flex gap-2">
-                <input
-                  id={inputId}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="BolBox, 250 aaya kya?"
-                  className="min-h-12 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-body text-fg placeholder:text-muted"
-                />
-                <button type="submit" className="press min-h-12 shrink-0 rounded-full bg-accent px-6 text-body font-medium text-card">
-                  Pucho
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+      <div role="status" className="mt-3 flex items-center gap-4">
+        <span
+          className={`relative inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full border ${
+            mic.live ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-raised text-muted'
+          }`}
+        >
+          {mic.live && <span className="ring-breathe absolute -inset-1 rounded-full border-2 border-accent/50" aria-hidden="true" />}
+          <MicGlyph off={!mic.live} />
+        </span>
+        <p className="text-body text-fg">{mic.word}</p>
       </div>
+
+      {micUnavailable && (
+        <p className="mt-3 rounded-inner border border-wait/40 bg-wait/10 px-4 py-2 text-label text-fg">{MIC_NOTE}</p>
+      )}
+
+      <h3 className="mt-4 text-label font-medium text-muted">Try saying</h3>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {CHIPS.map((label) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => handleTranscript(label)}
+            className="press min-h-12 rounded-full border border-line bg-card px-4 py-2 text-left text-body text-fg hover:border-muted/60"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={submit} className="mt-4">
+        <label htmlFor={inputId} className="text-label font-medium text-muted">
+          Likh kar poochhiye (BolBox se shuru karein)
+        </label>
+        <div className="mt-2 flex gap-2">
+          <input
+            id={inputId}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="BolBox, 250 aaya kya?"
+            className="min-h-12 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-body text-fg placeholder:text-muted"
+          />
+          <button type="submit" className="press min-h-12 shrink-0 rounded-full bg-accent px-6 text-body font-medium text-card">
+            Pucho
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

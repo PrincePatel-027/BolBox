@@ -5,6 +5,7 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      screens: { wide: '900px' },
       // Values live in src/index.css as CSS variables, one set per theme.
       colors: {
         bg: token('bg'),

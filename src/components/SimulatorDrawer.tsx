@@ -38,7 +38,7 @@ export default function SimulatorDrawer(props: SimulatorDrawerProps) {
   };
 
   return (
-    <aside data-testid="t2-drawer" className="rounded-xl border border-slate-300 bg-slate-50 p-3">
+    <aside data-testid="t2-drawer" className="rounded-xl border border-slate-300 bg-slate-50 p-3 text-slate-900">
       <button
         type="button"
         aria-expanded={open}

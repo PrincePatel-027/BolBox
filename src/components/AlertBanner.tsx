@@ -44,8 +44,8 @@ function Chip({ tone, children }: { tone: 'no' | 'wait' | 'ok'; children: ReactN
   return <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${cls}`}>{children}</span>;
 }
 
-// A toast card that slides down from the top of the viewport. It overlays the page,
-// so showing or clearing it never moves anything.
+// The box's current message. Rendered inside the soundbox display (position: relative),
+// it covers the last-payment view for 8 s, so the box visibly answers and nothing moves.
 export default function AlertBanner({ result }: AlertBannerProps) {
   const [alert, setAlert] = useState<Alert | null>(null);
 
@@ -57,75 +57,72 @@ export default function AlertBanner({ result }: AlertBannerProps) {
     return () => clearTimeout(t);
   }, [result]);
 
+  if (!alert) return null;
   const now = Date.now();
   const close = (
     <button
       type="button"
       onClick={() => setAlert(null)}
-      aria-label="Band karein"
-      className="press -mr-2 -mt-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line/60"
+      aria-label="Message band karein"
+      className="press -mr-2 -mt-2 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line/60"
     >
       <CloseIcon className="h-5 w-5" />
     </button>
   );
+  const shell = 'display-in absolute inset-0 z-sticky flex flex-col overflow-y-auto rounded-inner bg-card p-4';
+
+  if (alert.kind === 'not_found') {
+    return (
+      <div role="alert" className={`${shell} border-2 border-no`}>
+        <div className="flex items-start gap-3">
+          <Chip tone="no"><CrossIcon /></Chip>
+          <p className="flex-1 pt-1 text-body-lg font-semibold text-no">NOT RECEIVED — DO NOT RELEASE GOODS</p>
+          {close}
+        </div>
+        <p className="mt-3 text-figure font-medium text-fg">{formatRupees(alert.paise)}</p>
+        <p className="mt-1 text-body text-muted">
+          {istTime(alert.window.fromMs)} – {istTime(alert.window.toMs)} IST
+        </p>
+      </div>
+    );
+  }
+
+  if (alert.kind === 'simulated') {
+    return (
+      <div role="alert" className={`${shell} border border-wait/60`}>
+        <div className="flex items-start gap-3">
+          <Chip tone="wait">{alert.row.status === 'FAILED' ? <CrossIcon /> : <ClockIcon />}</Chip>
+          <div className="min-w-0 flex-1 pt-1">
+            <p className="text-body-lg font-semibold text-wait">{alert.row.status}: not credited</p>
+            <p className="text-body text-muted">Hold the goods.</p>
+          </div>
+          {close}
+        </div>
+        <p className="mt-3 text-figure font-medium text-fg">{formatRupees(alert.row.amount_paise)}</p>
+        <p className="mt-1 flex items-center gap-2 text-body text-muted">
+          <AppMark psp={alert.row.psp_app} size="sm" />
+          {alert.row.payer_name}
+        </p>
+        <p className="mt-2 text-label text-wait">{SIMULATOR_NOTE}</p>
+      </div>
+    );
+  }
 
   return (
-    <div
-      aria-live="assertive"
-      className="pointer-events-none fixed inset-x-0 top-0 z-toast flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+8px)]"
-    >
-      {alert?.kind === 'not_found' && (
-        <div role="alert" className="toast-in pointer-events-auto w-full max-w-md rounded-card border-2 border-no bg-raised p-4 shadow-toast">
-          <div className="rounded-inner bg-no/10 p-4">
-            <div className="flex items-start gap-3">
-              <Chip tone="no"><CrossIcon /></Chip>
-              <p className="flex-1 pt-1.5 text-title font-semibold text-no">NOT RECEIVED — DO NOT RELEASE GOODS</p>
-              {close}
-            </div>
-            <p className="mt-4 text-hero font-medium text-fg">{formatRupees(alert.paise)}</p>
-            <p className="mt-1 text-body text-muted">
-              {istTime(alert.window.fromMs)} – {istTime(alert.window.toMs)} IST
-            </p>
-          </div>
+    <div role="status" className={`${shell} border border-ok/50`}>
+      <div className="flex items-start gap-3">
+        <Chip tone="ok"><TickIcon /></Chip>
+        <div className="min-w-0 flex-1 pt-1">
+          <p className="text-body-lg font-semibold text-ok">AAYA</p>
+          {alert.rows.length > 1 && <p className="text-body text-muted">{alert.rows.length} payment mile</p>}
         </div>
-      )}
-
-      {alert?.kind === 'simulated' && (
-        <div role="alert" className="toast-in pointer-events-auto w-full max-w-md rounded-card border border-wait/50 bg-raised p-4 shadow-toast">
-          <div className="flex items-start gap-3">
-            <Chip tone="wait">{alert.row.status === 'FAILED' ? <CrossIcon /> : <ClockIcon />}</Chip>
-            <div className="min-w-0 flex-1 pt-1">
-              <p className="text-body-lg font-semibold text-wait">{alert.row.status}: not credited</p>
-              <p className="text-body text-muted">Hold the goods.</p>
-            </div>
-            {close}
-          </div>
-          <p className="mt-4 text-figure font-medium text-fg">{formatRupees(alert.row.amount_paise)}</p>
-          <p className="mt-1 flex items-center gap-2 text-body text-muted">
-            <AppMark psp={alert.row.psp_app} size="sm" />
-            {alert.row.payer_name}
-          </p>
-          <p className="mt-3 border-t border-line pt-3 text-label text-wait">{SIMULATOR_NOTE}</p>
-        </div>
-      )}
-
-      {alert?.kind === 'received' && (
-        <div role="status" className="toast-in pointer-events-auto w-full max-w-md rounded-card border border-line bg-raised p-4 shadow-toast">
-          <div className="flex items-start gap-3">
-            <Chip tone="ok"><TickIcon /></Chip>
-            <div className="min-w-0 flex-1 pt-1">
-              <p className="text-body-lg font-semibold text-ok">AAYA</p>
-              {alert.rows.length > 1 && <p className="text-body text-muted">{alert.rows.length} payment mile</p>}
-            </div>
-            {close}
-          </div>
-          <p className="mt-4 text-figure font-medium text-fg">{formatRupees(alert.rows[0].amount_paise)}</p>
-          <p className="mt-1 flex items-center gap-2 text-body text-muted">
-            <AppMark psp={alert.rows[0].psp_app} size="sm" />
-            {alert.rows[0].payer_name} · {relativeTime(alert.rows[0].timestamp_ist, now, istDayStart(now))}
-          </p>
-        </div>
-      )}
+        {close}
+      </div>
+      <p className="mt-3 text-figure font-medium text-fg">{formatRupees(alert.rows[0].amount_paise)}</p>
+      <p className="mt-1 flex items-center gap-2 text-body text-muted">
+        <AppMark psp={alert.rows[0].psp_app} size="sm" />
+        {alert.rows[0].payer_name} · {relativeTime(alert.rows[0].timestamp_ist, now, istDayStart(now))}
+      </p>
     </div>
   );
 }

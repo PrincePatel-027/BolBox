@@ -177,13 +177,12 @@ invariant that pending and failed rows never enter a total.
 
 ## Built with Wispr Flow
 
-We dictated the task prompts to our AI coding tools with Wispr Flow instead of typing them,
-then reviewed and tested what came back. The code itself was written by those tools from
-the dictated prompts, against the rules in `AGENTS.md` and the specs in `docs/`.
+Built for the Wispr Flow 'Build for Bharat' brief: replace something people in India do
+today by tapping with speech. Shopkeepers today stop serving, unlock the phone and scroll
+payment apps to check whether money arrived; BolBox lets them ask out loud instead.
 
-Dictation made long, specific prompts cheap to give, so we gave more of them and broke the
-work into smaller tasks. Hinglish product terms such as "dedh sau", "PhonePe" and "UTR"
-sometimes needed a manual fix after dictation.
+Speech recognition uses the browser's Web Speech API (Chrome); payment status and totals
+come from a deterministic parser over the local ledger, never from an AI model.
 
 ---
 

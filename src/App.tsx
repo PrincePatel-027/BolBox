@@ -110,11 +110,17 @@ export default function App() {
         banner={banner}
         onToggleMute={onToggleMute}
         onToggleLang={onToggleLang}
+        ask={
+          // R11.3: a mic denied or failing mid-shift (FALLBACK_TEXT_ONLY) shows the note too
+          <QuickSpeak
+            micUnavailable={micUnavailable || voiceState === 'FALLBACK_TEXT_ONLY'}
+            voiceState={voiceState}
+            handleTranscript={(t) => { void machine.handleTranscript(t, 'chip'); }}
+          />
+        }
       >
         <SimulatorDrawer adapter={simulatorAdapter} onReset={() => { void resetToSeed(); }} />
       </CounterMirror>
-      {/* R11.3: a mic denied or failing mid-shift (FALLBACK_TEXT_ONLY) expands the chips with the note too */}
-      <QuickSpeak micUnavailable={micUnavailable || voiceState === 'FALLBACK_TEXT_ONLY'} handleTranscript={(t) => { void machine.handleTranscript(t, 'chip'); }} />
       <FakeScreenshotModal open={screenshotOpen} onClose={() => setScreenshotOpen(false)} />
     </>
   );

@@ -125,7 +125,7 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
 
   const section = (title: string, list: PaymentEvent[]) => list.length > 0 && (
     <section aria-label={title}>
-      <h2 className="sticky top-14 z-sticky bg-bg py-2 text-label font-medium text-muted">
+      <h2 className="sticky top-0 z-sticky bg-bg py-2 text-label font-medium text-muted">
         {title} · {list.length}
       </h2>
       <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-card shadow-card">

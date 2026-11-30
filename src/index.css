@@ -109,3 +109,17 @@
   .press:active { transform: none; }
   .row-glow { box-shadow: inset 0 0 0 2px rgb(var(--accent)); }
 }
+
+/* The soundbox status ring (UI v2). Transform and opacity only. */
+@layer components {
+  .ring-breathe { animation: ring-breathe 2.4s cubic-bezier(0.25, 1, 0.5, 1) infinite; }
+  .ring-pulse { animation: ring-pulse 0.9s cubic-bezier(0.25, 1, 0.5, 1) infinite; }
+  .ring-spin { animation: ring-spin 1.6s linear infinite; }
+  .display-in { animation: row-in 220ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+}
+@keyframes ring-breathe { 0%, 100% { opacity: 0.45; transform: scale(1); } 50% { opacity: 1; transform: scale(1.03); } }
+@keyframes ring-pulse { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ring-breathe, .ring-pulse, .ring-spin, .display-in { animation: none; }
+}
