@@ -5,5 +5,16 @@ export const TRIGGERS = [
 ];
 
 export function stripTrigger(raw: string): string | null {
-  throw new Error('TODO T5');
+  const text = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^[,.!?\s]+|[,.!?\s]+$/g, '');
+  for (const t of TRIGGERS) {
+    if (!text.startsWith(t)) continue;
+    const next = text.charAt(t.length);
+    if (next && /[\p{L}\p{N}\p{M}]/u.test(next)) continue;
+    return text.slice(t.length).replace(/^[,\s]+/, '').trim();
+  }
+  return null;
 }
