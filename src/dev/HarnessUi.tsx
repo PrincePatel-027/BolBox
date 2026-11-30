@@ -126,7 +126,7 @@ function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
   const [muted, setMuted] = useState(false);
   const [lang, setLang] = useState<Lang>('hi');
   return (
-    <HarnessSection title="T11a CounterMirror — sample rows, expect 16 payment aaj, ₹2,045">
+    <HarnessSection title="T11a CounterMirror: sample rows, expect 16 payment aaj, ₹2,045">
       <CounterMirror
         voiceState="IDLE_LISTENING"
         transcript=""
@@ -146,7 +146,7 @@ function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
   );
 }
 
-const btn = 'min-h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white';
+const btn = 'min-h-12 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white';
 
 // ---- T11b: LedgerList + StatePill ----
 const VOICE_STATES: VoiceState[] = ['BOOT_LOCKED', 'IDLE_LISTENING', 'ANNOUNCING_PAYMENT',
@@ -159,17 +159,17 @@ function SectionLedgerAndPill({ sample }: { sample: SampleLedger }) {
   const addSimulated = (status: TxnStatus) =>
     sample.add(sampleRow(450, 'PhonePe', 'Test Customer', Date.now(), null, status));
   return (
-    <HarnessSection title="T11b LedgerList + StatePill — expect Aaj · 16, Pehle · 2, Suresh UTR ••0411">
+    <HarnessSection title="T11b LedgerList + StatePill: expect Aaj · 16, Pehle · 2, Suresh UTR 0411">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
         <select
-          className="min-h-11 rounded-lg border border-slate-400 px-2"
+          className="min-h-12 rounded-lg border border-slate-400 px-2"
           value={voiceState}
           onChange={(e) => setVoiceState(e.target.value as VoiceState)}
         >
           {VOICE_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <input
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-400 px-2"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-400 px-2"
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
           aria-label="Transcript"
@@ -206,7 +206,7 @@ function SectionAlertBanner({ sample }: { sample: SampleLedger }) {
   const [banner, setBanner] = useState<ResolvedResult | null>(null);
   const now = () => Date.now();
   return (
-    <HarnessSection title="T12 AlertBanner — red not-found, amber PENDING with the note, clears after 8 s or next click">
+    <HarnessSection title="T12 AlertBanner: green AAYA (RECEIVED only), red not-found, amber PENDING with the note; overlays the newest line, clears after 8 s or next click">
       <div className="flex flex-wrap gap-2 px-4 py-2">
         <button
           type="button"
@@ -221,6 +221,13 @@ function SectionAlertBanner({ sample }: { sample: SampleLedger }) {
           onClick={() => setBanner({ kind: 'AMOUNT_FOUND', rows: [sampleRow(450, 'PhonePe', 'Test Customer', now(), null, 'PENDING')] })}
         >
           ₹450 PENDING match
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => setBanner({ kind: 'AMOUNT_FOUND', rows: sample.rows().filter((r) => r.payer_name === 'Suresh Kumar') })}
+        >
+          ₹180 RECEIVED match (AAYA)
         </button>
         <button
           type="button"
@@ -250,7 +257,7 @@ function SectionFakeScreenshot({ sample }: { sample: SampleLedger }) {
   const [open, setOpen] = useState(false);
   const [before, setBefore] = useState<number | null>(null);
   return (
-    <HarnessSection title="T13 FakeScreenshotModal — opens over the page, tap closes, row count unchanged">
+    <HarnessSection title="T13 FakeScreenshotModal: opens over the page, tap closes, row count unchanged">
       <div className="flex flex-wrap items-center gap-3 px-4 py-2">
         <button
           type="button"
@@ -260,7 +267,7 @@ function SectionFakeScreenshot({ sample }: { sample: SampleLedger }) {
           Open fake screenshot
         </button>
         <span className="text-sm text-slate-700">
-          Sample rows before: {before ?? '—'} · now: {sample.rows().length}
+          Sample rows before: {before ?? 'none'} · now: {sample.rows().length}
           {' '}(sample ledger; the IndexedDB check needs T1)
         </span>
       </div>
@@ -281,7 +288,7 @@ function SectionQuickSpeak() {
   const [forced, setForced] = useState(false);
   const [received, setReceived] = useState<string[]>([]);
   return (
-    <HarnessSection title="T14 QuickSpeak — each chip and the text box pass their exact text to the spy">
+    <HarnessSection title="T14 QuickSpeak: each chip and the text box pass their exact text to the spy">
       <div className="flex flex-wrap items-center gap-3 px-4 py-2">
         <span className="text-sm text-slate-700">Mic unavailable detected: {String(detected)}</span>
         <button type="button" className={btn} onClick={() => setForced((f) => !f)}>

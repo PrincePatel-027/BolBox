@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 // A customer-side "paid" screen for the fraud demo. Writes nothing anywhere.
+// Deliberately styled like another app (system font, its own green), not like BolBox.
 export type FakeScreenshotModalProps = {
   open: boolean;
   onClose: () => void;
@@ -23,10 +24,10 @@ export default function FakeScreenshotModal({ open, onClose }: FakeScreenshotMod
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-white px-6 pb-10 pt-16 text-slate-900"
+      className="fixed inset-0 z-modal flex flex-col items-center overflow-y-auto bg-neutral-50 px-6 pb-10 pt-16 text-slate-900 [font-family:system-ui,sans-serif]"
       onClick={onClose}
     >
-      <span className="absolute right-3 top-3 rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-400">
+      <span className="absolute right-3 top-3 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
         demo spoof screen
       </span>
 
@@ -54,7 +55,7 @@ export default function FakeScreenshotModal({ open, onClose }: FakeScreenshotMod
         </div>
       </dl>
 
-      <p className="mt-10 text-sm text-slate-400">Tap anywhere to close</p>
+      <p className="mt-10 text-sm text-slate-500">Tap anywhere to close</p>
     </div>
   );
 }
