@@ -380,6 +380,7 @@ Approved by the user on 29 Nov 2026 unless marked *resolved in design*.
 | D18 | no template for a multi-payer `PAYER_FOUND` | §6. *resolved in design* |
 | D19 | `docs/` read-only | Unchanged. All fixes live here, not in `docs/`. |
 | D20 | `AGENTS` §10: one append-only `src/dev/Harness.tsx` that every task edits | `Harness.tsx` only renders `HarnessData.tsx`, `HarnessAudio.tsx`, `HarnessNlu.tsx`, `HarnessUi.tsx` and `HarnessVoice.tsx` (all in `src/dev/`, no new folder). Each task appends its section to its area's file, so the two lanes never edit the same harness file. Approved by the user on 30 Nov 2026. |
+| D21 | `AGENTS` §2 deploy target: Vercel static build | wrangler.jsonc added for Cloudflare Workers deploy (static assets from dist, previews block); deploy target is Cloudflare, not Vercel. |
 
 ## 12. Risks
 
