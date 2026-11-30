@@ -109,6 +109,46 @@ describe('announceQueue (T4, fake speaker)', () => {
     ]);
   });
 
+  it('a payment with no paise is never counted or merged into the Aur N payment aaye total', async () => {
+    const f = fakeSpeaker();
+    const hooks = recordingHooks();
+    const q = createAnnounceQueue({ speaker: f.speaker, hooks });
+    const pending: QueueItem = {
+      kind: 'payment',
+      text: '450 rupaye PENDING — BHIM, Deepa. Credit nahi hua. (Simulator — asli PSP webhook baad mein.)',
+      lang: 'hi',
+      chime: 'caution',
+      eventId: 'p3',
+    };
+    const items = [pay('p0', 45, 'PhonePe', 'Asha'), pay('p1', 275), pay('p2', 95), pending, pay('p4', 10)];
+    for (const item of items) {
+      q.enqueue(item);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    for (let k = 0; k < 4; k++) await f.finishCurrent(); // a 4th item would show up here
+    expect(f.played.map((i) => i.text)).toEqual([
+      '45 rupaye mile — PhonePe, Asha.',
+      'Aur 3 payment aaye — kul 380 rupaye.',
+      '450 rupaye PENDING — BHIM, Deepa. Credit nahi hua. (Simulator — asli PSP webhook baad mein.)',
+    ]);
+    expect(f.played[1].paise).toBe(38000);
+    expect(f.played[2]).toBe(pending); // own line, own text and caution chime
+    const ends = hooks.events.filter((e) => e.startsWith('end:'));
+    expect([...ends].sort()).toEqual(['end:p0', 'end:p1', 'end:p2', 'end:p3', 'end:p4']);
+  });
+
+  it('a payment with no paise plays ahead of a waiting reply', async () => {
+    const f = fakeSpeaker();
+    const q = createAnnounceQueue({ speaker: f.speaker, hooks: recordingHooks() });
+    q.enqueue(pay('a', 45));
+    q.enqueue(replyItem('BolBox chup.'));
+    q.enqueue({ kind: 'payment', text: '450 rupaye FAILED.', lang: 'hi', chime: 'caution', eventId: 'f' });
+    await f.finishCurrent();
+    await f.finishCurrent();
+    await f.finishCurrent();
+    expect(f.played.map((i) => i.eventId ?? i.text)).toEqual(['a', 'f', 'BolBox chup.']);
+  });
+
   it('a speaker that resolves only via the watchdog still advances the queue', async () => {
     // Default speaker (chime + real ttsEngine.speak) over a speechSynthesis that never fires onend.
     const spoken: string[] = [];

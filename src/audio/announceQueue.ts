@@ -23,6 +23,9 @@ export interface Speaker { play(item: QueueItem): Promise<void> }
 const COALESCE_WINDOW_MS = 6000;
 const COALESCE_AT = 4; // four or more payments inside the window (design 4.4)
 
+/** Only payments that carry paise count toward, and join, a coalesced line. */
+const hasPaise = (item: QueueItem) => typeof item.paise === 'number';
+
 /** One queued entry. parts = the original items it stands for (several when coalesced). */
 type Entry = { item: QueueItem; at: number; parts: QueueItem[] };
 
@@ -51,8 +54,8 @@ function coalescedText(n: number, paise: number, lang: Lang): string {
 
 /**
  * One audio queue (design.md 4.4). Payments play ahead of waiting replies; a playing item is
- * never preempted. Four or more payments enqueued inside 6 s merge every waiting payment from
- * that window into one "Aur {n} payment aaye" item.
+ * never preempted. Four or more payments with paise enqueued inside 6 s merge every waiting
+ * payment with paise from that window into one "Aur {n} payment aaye" item.
  *
  * Hooks: onItemStart(item) once per played item. onItemEnd fires once per ORIGINAL item, so a
  * coalesced item ends with one onItemEnd per merged payment (each with its own eventId and
@@ -110,7 +113,7 @@ export function createAnnounceQueue(opts: { speaker?: Speaker; hooks: QueueHooks
   function coalesce(item: QueueItem, now: number): boolean {
     const idx: number[] = [];
     payments.forEach((e, i) => {
-      if (e.at > now - COALESCE_WINDOW_MS) idx.push(i);
+      if (e.at > now - COALESCE_WINDOW_MS && hasPaise(e.item)) idx.push(i);
     });
     const parts = [...idx.flatMap((i) => payments[i].parts), item];
     if (parts.length < 2) return false; // a lone payment is announced normally
@@ -132,7 +135,11 @@ export function createAnnounceQueue(opts: { speaker?: Speaker; hooks: QueueHooks
   return {
     enqueue(item) {
       const now = Date.now();
-      if (item.kind === 'payment') {
+      if (item.kind === 'payment' && !hasPaise(item)) {
+        // No paise (a simulator PENDING/FAILED row): keeps payment priority, never counted or
+        // merged, plays as its own line (docs/INTENTS.md: never fold PENDING or FAILED into a total).
+        payments.push({ item, at: now, parts: [item] });
+      } else if (item.kind === 'payment') {
         paymentTimes.push(now);
         while (paymentTimes.length && paymentTimes[0] <= now - COALESCE_WINDOW_MS) {
           paymentTimes.shift();
