@@ -258,6 +258,33 @@ describe('voiceStateMachine (T10, fake recogniser and fake speaker)', () => {
     expect(rec.starts).toBe(2); // exactly one restart, no stray backoff start
   });
 
+  it('a PENDING row in a 5-payment burst never joins the spoken total and keeps its note', async () => {
+    const m = setup();
+    const burst: [string, number, PaymentEvent['status']][] = [
+      ['b-1', 18000, 'RECEIVED'], ['b-2', 4500, 'RECEIVED'], ['b-3', 27500, 'RECEIVED'],
+      ['b-4', 45000, 'PENDING'], ['b-5', 9500, 'RECEIVED'],
+    ];
+    for (const [id, paise, status] of burst) {
+      await m.handlePaymentEvent(payment({ event_id: id, amount_paise: paise, status, utr: status === 'RECEIVED' ? '431215699999' : null }));
+    }
+    // first plays at once; the received rows waiting behind it are merged without the ₹450
+    for (let i = 0; i < 3; i++) {
+      await until(() => speaker.items.length === i + 1, `item ${i + 1}`);
+      speaker.finish();
+    }
+    const texts = speaker.items.map((x) => x.text);
+    expect(texts[0]).toBe('180 rupaye mile — GPay, Suresh Kumar.');
+    expect(texts[1]).toBe('Aur 3 payment aaye — kul 415 rupaye.'); // 45 + 275 + 95, not + 450
+    expect(texts[2]).toMatch(/^450 rupaye PENDING — .*Simulator/);
+    expect(speaker.items[2].chime).toBe('caution');
+    for (const t of texts.slice(0, 2)) expect(t).not.toMatch(/450|PENDING/);
+    expect(speaker.items).toHaveLength(3);
+
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    const rows = await allRows(100);
+    for (const [id] of burst) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBe(NOW);
+  });
+
   it('two network errors fall back to text only, and chips still answer', async () => {
     const m = setup();
     rec.onError?.('network');

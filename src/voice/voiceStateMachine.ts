@@ -71,11 +71,12 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
     hooks: {
       onItemStart(item) {
         clearTimers();
-        setState(item.kind === 'payment' ? 'ANNOUNCING_PAYMENT' : 'SPEAKING_RESPONSE');
+        // eventId marks a payment line, including a simulator PENDING/FAILED one sent as kind 'reply'
+        setState(item.kind === 'payment' || item.eventId ? 'ANNOUNCING_PAYMENT' : 'SPEAKING_RESPONSE');
         rec.abort(); // before the chime and the utterance; the speaker starts after this hook
       },
       onItemEnd(item) {
-        if (item.kind === 'payment' && item.eventId) {
+        if (item.eventId) {
           markAnnounced(item.eventId, Date.now()).catch((err) => console.error('[voiceStateMachine] markAnnounced', err));
         }
         item.onDone?.();
@@ -237,12 +238,16 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
         return;
       }
       if (inserted !== 'inserted' || muted) return; // MUTED: inserted silently, announced_at stays null
+      const received = e.status === 'RECEIVED';
+      // INTENTS §6 / AGENTS §7: a PENDING or FAILED row never joins the queue's coalesced
+      // "Aur {n} payment aaye — kul …" total. The queue merges only kind 'payment' items, so a
+      // simulator status row goes in as its own 'reply'-kind line, with its note, and no paise.
       queue.enqueue({
-        kind: 'payment',
+        kind: received ? 'payment' : 'reply',
         text: announce(e, lang),
         lang,
-        chime: e.status === 'RECEIVED' ? 'confirm' : 'caution',
-        paise: e.amount_paise,
+        chime: received ? 'confirm' : 'caution',
+        paise: received ? e.amount_paise : undefined,
         eventId: e.event_id,
       });
     },
