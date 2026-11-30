@@ -169,7 +169,7 @@ export default function CounterMirror({
             {ask}
             {transcript && (
               <p className="mt-3 truncate text-label text-muted">
-                Suna: <span className="text-fg">{transcript}</span>
+                Heard: <span className="text-fg">{transcript}</span>
               </p>
             )}
           </section>
@@ -193,12 +193,12 @@ export default function CounterMirror({
           >
             <div className="flex min-h-14 items-center justify-between border-b border-line px-4">
               <p className="text-body-lg font-medium">Simulator</p>
-              <button ref={sheetClose} type="button" onClick={closeSheet} aria-label="Simulator band karein" className={iconButton}>
+              <button ref={sheetClose} type="button" onClick={closeSheet} aria-label="Close simulator" className={iconButton}>
                 <CloseIcon className="h-5 w-5" />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              {children ?? <p className="text-body text-muted">Simulator yahan dikhega.</p>}
+              {children ?? <p className="text-body text-muted">The simulator appears here.</p>}
             </div>
           </div>
         )}

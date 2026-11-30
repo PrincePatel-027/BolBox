@@ -36,7 +36,7 @@ export default function StatePill({ voiceState, transcript }: StatePillProps) {
       </span>
       <span className="h-4 w-px shrink-0 bg-line" aria-hidden="true" />
       <p className={`min-w-0 truncate text-body ${transcript ? 'text-fg' : 'text-muted'}`}>
-        {transcript || 'Boliye: “BolBox, abhi 180 aaya kya?”'}
+        {transcript || 'Try: “BolBox, abhi 180 aaya kya?”'}
       </p>
     </div>
   );

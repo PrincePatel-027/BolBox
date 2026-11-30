@@ -77,7 +77,7 @@ export default function SoundBox({
           <MuteIcon className="h-5 w-5" />
         </button>
         <button type="button" onClick={onToggleLang} aria-label={langLabel} className={`${phoneButton} text-label font-medium`}>
-          {lang === 'hi' ? 'हि' : 'En'}
+          {lang === 'hi' ? 'HI' : 'EN'}
         </button>
       </div>
 
@@ -95,10 +95,10 @@ export default function SoundBox({
           </p>
           <span className="sr-only wide:hidden">{ring.word}</span>
 
-          {failed && <p className="mt-3 text-body text-no">Ledger padh nahi paaye. Page reload karke dekhiye.</p>}
+          {failed && <p className="mt-3 text-body text-no">Couldn't load payments. Reload the page.</p>}
           {!failed && !shown && (
             <p className="mt-3 text-body-lg font-medium text-fg">
-              {totals ? 'Abhi tak koi payment nahi aaya' : 'Ledger load ho raha hai'}
+              {totals ? 'No payments yet' : 'Loading…'}
             </p>
           )}
           {!failed && shown && (
@@ -119,7 +119,7 @@ export default function SoundBox({
 
           {totals && (
             <p className="mt-3 border-t border-line pt-2 text-label text-muted">
-              Aaj: <span className="font-medium text-fg">{formatRupees(totals.paise)}</span> · {totals.count} payment
+              Today: <span className="font-medium text-fg">{formatRupees(totals.paise)}</span> · {totals.count} {totals.count === 1 ? 'payment' : 'payments'}
             </p>
           )}
 
@@ -145,7 +145,7 @@ export default function SoundBox({
           className={deviceButton}
         >
           <GlobeIcon className="h-5 w-5" />
-          {lang === 'hi' ? 'हिंदी' : 'English'}
+          {lang === 'hi' ? 'Hindi' : 'English'}
         </button>
       </div>
     </div>

@@ -36,7 +36,7 @@ function istTime(ms: number): string {
   const time = new Date(ms).toLocaleTimeString('en-IN', {
     timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false,
   });
-  return ms < istDayStart(Date.now()) ? `kal ${time}` : time;
+  return ms < istDayStart(Date.now()) ? `Yesterday ${time}` : time;
 }
 
 function Chip({ tone, children }: { tone: 'no' | 'wait' | 'ok'; children: ReactNode }) {
@@ -63,7 +63,7 @@ export default function AlertBanner({ result }: AlertBannerProps) {
     <button
       type="button"
       onClick={() => setAlert(null)}
-      aria-label="Message band karein"
+      aria-label="Close message"
       className="press -mr-2 -mt-2 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line/60"
     >
       <CloseIcon className="h-5 w-5" />
@@ -114,7 +114,7 @@ export default function AlertBanner({ result }: AlertBannerProps) {
         <Chip tone="ok"><TickIcon /></Chip>
         <div className="min-w-0 flex-1 pt-1">
           <p className="text-body-lg font-semibold text-ok">AAYA</p>
-          {alert.rows.length > 1 && <p className="text-body text-muted">{alert.rows.length} payment mile</p>}
+          {alert.rows.length > 1 && <p className="text-body text-muted">{alert.rows.length} payments found</p>}
         </div>
         {close}
       </div>

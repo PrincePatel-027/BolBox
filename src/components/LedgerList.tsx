@@ -23,11 +23,11 @@ function istClock(ms: number): string {
 }
 
 export function relativeTime(ts: number, now: number, todayStart: number): string {
-  if (ts < todayStart) return `kal ${istClock(ts)}`;
+  if (ts < todayStart) return `Yesterday, ${istClock(ts)}`;
   const mins = Math.floor((now - ts) / MIN);
-  if (mins < 1) return 'abhi';
-  if (mins < 60) return `${mins} minute pehle`;
-  return `${Math.floor((now - ts) / HOUR)} ghante pehle`;
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  return `${Math.floor((now - ts) / HOUR)} hr ago`;
 }
 
 function LedgerRow({ row, now, todayStart, glowing }: {
@@ -40,7 +40,7 @@ function LedgerRow({ row, now, todayStart, glowing }: {
       <div className="min-w-0 flex-1">
         <p className="truncate text-body-lg font-medium text-fg">{row.payer_name}</p>
         <p className="truncate text-label text-muted">
-          {relativeTime(row.timestamp_ist, now, todayStart)} · UTR {row.utr ? row.utr.slice(-4) : 'nahi'}
+          {relativeTime(row.timestamp_ist, now, todayStart)} · UTR {row.utr ? row.utr.slice(-4) : 'none'}
         </p>
         {simulated && <p className="mt-1 text-caption text-wait">{SIMULATOR_NOTE}</p>}
       </div>
@@ -54,7 +54,7 @@ function LedgerRow({ row, now, todayStart, glowing }: {
 
 function SkeletonRows() {
   return (
-    <ul aria-label="Ledger load ho raha hai" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-card">
+    <ul aria-label="Loading payments" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-card">
       {[0, 1, 2].map((i) => (
         <li key={i} className="flex min-h-[72px] items-center gap-4 px-4 py-3">
           <span className="h-10 w-10 rounded-full bg-line" />
@@ -106,15 +106,15 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
   if (status === 'error') {
     return (
       <p role="alert" className="rounded-card border border-no/40 bg-card px-4 py-4 text-body text-no">
-        Ledger padh nahi paaye. Page reload karke dekhiye.
+        Couldn't load payments. Reload the page.
       </p>
     );
   }
   if (rows.length === 0) {
     return (
       <div className="rounded-card border border-line bg-card px-4 py-8 text-center">
-        <p className="text-body-lg font-medium text-fg">Abhi tak koi payment nahi</p>
-        <p className="mt-1 text-body text-muted">Naya payment aate hi yahan dikhega aur bola jayega.</p>
+        <p className="text-body-lg font-medium text-fg">No payments yet</p>
+        <p className="mt-1 text-body text-muted">New payments appear here and are announced.</p>
       </div>
     );
   }
@@ -138,8 +138,8 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
 
   return (
     <div className="flex flex-col gap-4">
-      {section('Aaj', today)}
-      {section('Pehle', earlier)}
+      {section('Today', today)}
+      {section('Earlier', earlier)}
     </div>
   );
 }

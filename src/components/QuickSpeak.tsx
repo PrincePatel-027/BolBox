@@ -94,7 +94,7 @@ export default function QuickSpeak({ handleTranscript, micUnavailable, voiceStat
 
       <form onSubmit={submit} className="mt-3 wide:mt-4">
         <label htmlFor={inputId} className="sr-only text-label font-medium text-muted wide:not-sr-only">
-          Likh kar poochhiye (BolBox se shuru karein)
+          Type a question (start with BolBox)
         </label>
         <div className="flex gap-2 wide:mt-2">
           <input

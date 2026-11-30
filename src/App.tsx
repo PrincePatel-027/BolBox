@@ -87,7 +87,7 @@ export default function App() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-bg px-6 text-center text-fg">
         <p className="text-figure font-medium tracking-tight">BolBox</p>
-        <p className="max-w-xs text-body text-muted">Har UPI payment bol kar batata hai. Shuru karne ke liye dabaiye.</p>
+        <p className="max-w-xs text-body text-muted">Announces every UPI payment out loud. Tap to start.</p>
         <button
           type="button"
           onClick={() => { void startShift(); }}
