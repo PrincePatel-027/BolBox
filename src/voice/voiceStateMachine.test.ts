@@ -203,6 +203,61 @@ describe('voiceStateMachine (T10, fake recogniser and fake speaker)', () => {
     expect(speaker.items[1].text).toBe(speaker.items[0].text);
   });
 
+  it('a no-speech end restarts the recogniser only after the backoff', async () => {
+    setup();
+    expect(rec.starts).toBe(1);
+    rec.onError?.('no-speech');
+    rec.end();
+    await tick(499); // one no-speech in a row: 250 ms x 2
+    expect(rec.starts).toBe(1);
+    await tick(1);
+    expect(rec.starts).toBe(2);
+
+    // a second no-speech in a row doubles the backoff to 1000 ms
+    rec.onError?.('no-speech');
+    rec.end();
+    await tick(999);
+    expect(rec.starts).toBe(2);
+    await tick(1);
+    expect(rec.starts).toBe(3);
+
+    // a heard sentence resets the streak: back to 500 ms
+    rec.say('kuch bhi');
+    await until(() => true, 'flush');
+    rec.onError?.('no-speech');
+    rec.end();
+    await tick(499);
+    expect(rec.starts).toBe(3);
+    await tick(1);
+    expect(rec.starts).toBe(4);
+  });
+
+  it('a no-speech end never restarts the mic while an item plays or in COOLDOWN_GUARD', async () => {
+    const m = setup();
+    // a restart already pending when the payment starts is cancelled by the gate
+    rec.onError?.('no-speech');
+    rec.end();
+    await m.handlePaymentEvent(payment({ event_id: 'gate-1' }));
+    expect(m.getState()).toBe('ANNOUNCING_PAYMENT');
+    rec.onError?.('no-speech');
+    rec.onEnd?.();
+    await tick(5000); // well past any backoff; the item is still playing
+    expect(rec.starts).toBe(1);
+    expect(rec.isRunning()).toBe(false);
+
+    speaker.finish();
+    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+    rec.onError?.('no-speech');
+    rec.onEnd?.();
+    await tick(COOLDOWN_MS - 1);
+    expect(rec.starts).toBe(1); // the cooldown timer owns this restart
+    await tick(1);
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect(rec.starts).toBe(2);
+    await tick(5000);
+    expect(rec.starts).toBe(2); // exactly one restart, no stray backoff start
+  });
+
   it('two network errors fall back to text only, and chips still answer', async () => {
     const m = setup();
     rec.onError?.('network');
