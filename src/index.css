@@ -2,50 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme tokens as RGB channels so Tailwind can apply alpha. See docs/build/UI_SPEC.md. */
+:root {
+  color-scheme: light;
+  --bg: 246 246 248;
+  --card: 255 255 255;
+  --raised: 251 251 253;
+  --line: 230 230 235;
+  --fg: 18 18 23;
+  --muted: 94 94 106;
+  --accent: 43 111 138;
+  --ok: 47 125 79;
+  --wait: 154 106 18;
+  --no: 180 60 53;
+  --spoof: 29 168 81;
+  --shadow-card: 0 1px 2px rgb(18 18 23 / 0.04), 0 4px 16px rgb(18 18 23 / 0.04);
+  --shadow-toast: 0 2px 6px rgb(18 18 23 / 0.06), 0 12px 32px rgb(18 18 23 / 0.10);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: 11 11 15;
+    --card: 21 21 27;
+    --raised: 30 30 38;
+    --line: 42 42 51;
+    --fg: 242 242 245;
+    --muted: 154 154 166;
+    --accent: 111 179 204;
+    --ok: 111 192 142;
+    --wait: 224 178 92;
+    --no: 238 122 114;
+    --shadow-card: none;
+    --shadow-toast: 0 12px 32px rgb(0 0 0 / 0.45);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: 11 11 15;
+  --card: 21 21 27;
+  --raised: 30 30 38;
+  --line: 42 42 51;
+  --fg: 242 242 245;
+  --muted: 154 154 166;
+  --accent: 111 179 204;
+  --ok: 111 192 142;
+  --wait: 224 178 92;
+  --no: 238 122 114;
+  --shadow-card: none;
+  --shadow-toast: 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
 @layer base {
   body {
-    @apply bg-paper text-ink antialiased;
+    @apply bg-bg text-body text-fg antialiased;
+    font-feature-settings: 'tnum' 1;
   }
   :focus-visible {
-    outline: 3px solid theme('colors.ink.DEFAULT');
+    outline: 2px solid rgb(var(--accent));
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Price-tag numerals: heavy, condensed, fixed-width digits */
-  .num-tag {
-    font-weight: 800;
-    font-stretch: 75%;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-    line-height: 0.95;
-  }
-
   .press {
-    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease-out;
+    transition: transform 150ms cubic-bezier(0.25, 1, 0.5, 1), background-color 150ms cubic-bezier(0.25, 1, 0.5, 1);
   }
   .press:active {
-    transform: translateY(1px);
+    transform: scale(0.98);
   }
 
-  /* 2 s match highlight: a static ring plus an opacity-only flash behind the row content */
-  .row-pulse {
-    box-shadow: inset 0 0 0 3px theme('colors.got.DEFAULT');
+  /* New ledger rows fade in */
+  .row-in {
+    animation: row-in 200ms cubic-bezier(0.25, 1, 0.5, 1) both;
   }
-  .row-flash {
-    background: theme('colors.got.tint');
-    animation: row-flash 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+
+  /* 2 s match highlight: a soft accent glow that fades out when the class is removed */
+  .row-glow-base {
+    transition: box-shadow 250ms cubic-bezier(0.25, 1, 0.5, 1), background-color 250ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  .row-glow {
+    background-color: rgb(var(--accent) / 0.07);
+    box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.45), 0 0 0 4px rgb(var(--accent) / 0.12);
+  }
+
+  /* Toast slides down from the top */
+  .toast-in {
+    animation: toast-in 220ms cubic-bezier(0.25, 1, 0.5, 1) both;
   }
 }
 
-@keyframes row-flash {
-  0% { opacity: 0; }
-  15% { opacity: 1; }
-  100% { opacity: 0; }
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-16px); }
+  to { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .row-flash { animation: none; opacity: 0; }
-  .press, .press:active { transition: none; transform: none; }
+  .row-in, .toast-in { animation: none; }
+  .press, .row-glow-base { transition: none; }
+  .press:active { transform: none; }
+  .row-glow { box-shadow: inset 0 0 0 2px rgb(var(--accent)); }
 }

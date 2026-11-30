@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { PaymentEvent, ResolvedResult, TimeWindow } from '../types';
 import { formatRupees } from './CounterMirror';
-import { CrossIcon, ClockIcon, TickIcon } from './icons';
+import { AppMark, CloseIcon, ClockIcon, CrossIcon, TickIcon } from './icons';
 import { relativeTime, SIMULATOR_NOTE } from './LedgerList';
 
 export type AlertBannerProps = {
@@ -39,8 +39,13 @@ function istTime(ms: number): string {
   return ms < istDayStart(Date.now()) ? `kal ${time}` : time;
 }
 
-// Rendered inside CounterMirror's newest-payment box (position: relative). It overlays that
-// box and may extend below it, so showing or clearing it never moves the page.
+function Chip({ tone, children }: { tone: 'no' | 'wait' | 'ok'; children: ReactNode }) {
+  const cls = { no: 'bg-no/10 text-no', wait: 'bg-wait/10 text-wait', ok: 'bg-ok/10 text-ok' }[tone];
+  return <span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${cls}`}>{children}</span>;
+}
+
+// A toast card that slides down from the top of the viewport. It overlays the page,
+// so showing or clearing it never moves anything.
 export default function AlertBanner({ result }: AlertBannerProps) {
   const [alert, setAlert] = useState<Alert | null>(null);
 
@@ -53,44 +58,71 @@ export default function AlertBanner({ result }: AlertBannerProps) {
   }, [result]);
 
   const now = Date.now();
+  const close = (
+    <button
+      type="button"
+      onClick={() => setAlert(null)}
+      aria-label="Band karein"
+      className="press -mr-2 -mt-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted hover:bg-line/60"
+    >
+      <CloseIcon className="h-5 w-5" />
+    </button>
+  );
 
   return (
-    <div aria-live="assertive" className="pointer-events-none absolute inset-x-0 top-0 z-banner flex min-h-full flex-col">
+    <div
+      aria-live="assertive"
+      className="pointer-events-none fixed inset-x-0 top-0 z-toast flex justify-center px-4 pt-[calc(env(safe-area-inset-top)+8px)]"
+    >
       {alert?.kind === 'not_found' && (
-        <div role="alert" className="pointer-events-auto flex-1 rounded-xl bg-no px-4 py-3 text-surface">
-          <p className="flex items-start gap-2 text-xl font-extrabold uppercase leading-tight">
-            <CrossIcon className="mt-0.5 h-6 w-6 shrink-0" />
-            NOT RECEIVED — DO NOT RELEASE GOODS
-          </p>
-          <p className="num-tag mt-2 text-6xl">{formatRupees(alert.paise)}</p>
-          <p className="mt-1 text-base font-medium">
-            {istTime(alert.window.fromMs)} – {istTime(alert.window.toMs)} IST
-          </p>
+        <div role="alert" className="toast-in pointer-events-auto w-full max-w-md rounded-card border-2 border-no bg-raised p-4 shadow-toast">
+          <div className="rounded-inner bg-no/10 p-4">
+            <div className="flex items-start gap-3">
+              <Chip tone="no"><CrossIcon /></Chip>
+              <p className="flex-1 pt-1.5 text-title font-semibold text-no">NOT RECEIVED — DO NOT RELEASE GOODS</p>
+              {close}
+            </div>
+            <p className="mt-4 text-hero font-medium text-fg">{formatRupees(alert.paise)}</p>
+            <p className="mt-1 text-body text-muted">
+              {istTime(alert.window.fromMs)} – {istTime(alert.window.toMs)} IST
+            </p>
+          </div>
         </div>
       )}
+
       {alert?.kind === 'simulated' && (
-        <div role="alert" className="pointer-events-auto flex-1 rounded-xl bg-wait-strong px-4 py-3 text-ink">
-          <p className="flex items-start gap-2 text-xl font-extrabold uppercase leading-tight">
-            {alert.row.status === 'FAILED'
-              ? <CrossIcon className="mt-0.5 h-6 w-6 shrink-0" />
-              : <ClockIcon className="mt-0.5 h-6 w-6 shrink-0" />}
-            {alert.row.status}: not credited. Hold the goods.
+        <div role="alert" className="toast-in pointer-events-auto w-full max-w-md rounded-card border border-wait/50 bg-raised p-4 shadow-toast">
+          <div className="flex items-start gap-3">
+            <Chip tone="wait">{alert.row.status === 'FAILED' ? <CrossIcon /> : <ClockIcon />}</Chip>
+            <div className="min-w-0 flex-1 pt-1">
+              <p className="text-body-lg font-semibold text-wait">{alert.row.status}: not credited</p>
+              <p className="text-body text-muted">Hold the goods.</p>
+            </div>
+            {close}
+          </div>
+          <p className="mt-4 text-figure font-medium text-fg">{formatRupees(alert.row.amount_paise)}</p>
+          <p className="mt-1 flex items-center gap-2 text-body text-muted">
+            <AppMark psp={alert.row.psp_app} size="sm" />
+            {alert.row.payer_name}
           </p>
-          <p className="num-tag mt-2 text-6xl">{formatRupees(alert.row.amount_paise)}</p>
-          <p className="mt-1 text-base font-semibold">{alert.row.psp_app} · {alert.row.payer_name}</p>
-          <p className="mt-1 text-base font-semibold">{SIMULATOR_NOTE}</p>
+          <p className="mt-3 border-t border-line pt-3 text-label text-wait">{SIMULATOR_NOTE}</p>
         </div>
       )}
+
       {alert?.kind === 'received' && (
-        <div role="status" className="pointer-events-auto flex-1 rounded-xl bg-got px-4 py-3 text-surface">
-          <p className="flex items-center gap-2 text-2xl font-extrabold uppercase leading-tight">
-            <TickIcon className="h-7 w-7 shrink-0" />
-            AAYA
-            {alert.rows.length > 1 && <span className="text-lg font-bold normal-case">· {alert.rows.length} payment mile</span>}
-          </p>
-          <p className="num-tag mt-2 text-6xl">{formatRupees(alert.rows[0].amount_paise)}</p>
-          <p className="mt-1 text-base font-semibold">
-            {alert.rows[0].psp_app} · {alert.rows[0].payer_name} · {relativeTime(alert.rows[0].timestamp_ist, now, istDayStart(now))}
+        <div role="status" className="toast-in pointer-events-auto w-full max-w-md rounded-card border border-line bg-raised p-4 shadow-toast">
+          <div className="flex items-start gap-3">
+            <Chip tone="ok"><TickIcon /></Chip>
+            <div className="min-w-0 flex-1 pt-1">
+              <p className="text-body-lg font-semibold text-ok">AAYA</p>
+              {alert.rows.length > 1 && <p className="text-body text-muted">{alert.rows.length} payment mile</p>}
+            </div>
+            {close}
+          </div>
+          <p className="mt-4 text-figure font-medium text-fg">{formatRupees(alert.rows[0].amount_paise)}</p>
+          <p className="mt-1 flex items-center gap-2 text-body text-muted">
+            <AppMark psp={alert.rows[0].psp_app} size="sm" />
+            {alert.rows[0].payer_name} · {relativeTime(alert.rows[0].timestamp_ist, now, istDayStart(now))}
           </p>
         </div>
       )}

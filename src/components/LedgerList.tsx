@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import * as ledgerDb from '../data/ledgerDb';
 import type { PaymentEvent } from '../types';
 import { formatRupees, type LedgerSource } from './CounterMirror';
-import { StatusMark } from './icons';
+import { AppMark, StatusMark } from './icons';
 
 // AGENTS.md §7, verbatim.
 export const SIMULATOR_NOTE = 'Simulator only — needs bank/PSP webhook, post-hackathon.';
@@ -30,37 +30,39 @@ export function relativeTime(ts: number, now: number, todayStart: number): strin
   return `${Math.floor((now - ts) / HOUR)} ghante pehle`;
 }
 
-function LedgerRow({ row, now, todayStart, pulsing }: {
-  row: PaymentEvent; now: number; todayStart: number; pulsing: boolean;
+function LedgerRow({ row, now, todayStart, glowing }: {
+  row: PaymentEvent; now: number; todayStart: number; glowing: boolean;
 }) {
   const simulated = row.status !== 'RECEIVED';
   return (
-    <li className={`relative px-3 py-3 ${simulated ? 'bg-wait-tint' : ''} ${pulsing ? 'row-pulse' : ''}`}>
-      {pulsing && <span aria-hidden="true" className="row-flash pointer-events-none absolute inset-0" />}
-      <div className="relative flex items-start justify-between gap-3">
-        <p className="num-tag text-[2.5rem]">{formatRupees(row.amount_paise)}</p>
+    <li className={`row-in row-glow-base flex min-h-[72px] items-center gap-4 px-4 py-3 ${glowing ? 'row-glow' : ''}`}>
+      <AppMark psp={row.psp_app} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-body-lg font-medium text-fg">{row.payer_name}</p>
+        <p className="truncate text-label text-muted">
+          {relativeTime(row.timestamp_ist, now, todayStart)} · UTR {row.utr ? row.utr.slice(-4) : 'nahi'}
+        </p>
+        {simulated && <p className="mt-1 text-caption text-wait">{SIMULATOR_NOTE}</p>}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <p className="text-body-lg font-medium text-fg">{formatRupees(row.amount_paise)}</p>
         <StatusMark status={row.status} />
       </div>
-      <p className="relative mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-ink-soft">
-        <span className="rounded border border-ink px-1.5 text-sm font-semibold text-ink">{row.psp_app}</span>
-        <span className="font-semibold text-ink">{row.payer_name}</span>
-        <span>{relativeTime(row.timestamp_ist, now, todayStart)}</span>
-      </p>
-      <p className="relative mt-0.5 text-sm tabular-nums text-ink-mute">
-        UTR {row.utr ? row.utr.slice(-4) : 'nahi'} · {row.payer_vpa_masked}
-      </p>
-      {simulated && <p className="relative mt-2 text-sm font-semibold text-wait">{SIMULATOR_NOTE}</p>}
     </li>
   );
 }
 
 function SkeletonRows() {
   return (
-    <ul aria-label="Ledger load ho raha hai" className="divide-y divide-line border-y border-line">
+    <ul aria-label="Ledger load ho raha hai" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-card">
       {[0, 1, 2].map((i) => (
-        <li key={i} className="px-3 py-3">
-          <div className="h-9 w-32 rounded bg-line" />
-          <div className="mt-2 h-4 w-56 max-w-full rounded bg-line" />
+        <li key={i} className="flex min-h-[72px] items-center gap-4 px-4 py-3">
+          <span className="h-10 w-10 rounded-full bg-line" />
+          <span className="flex-1">
+            <span className="block h-4 w-32 rounded-full bg-line" />
+            <span className="mt-2 block h-3 w-24 rounded-full bg-line" />
+          </span>
+          <span className="h-4 w-16 rounded-full bg-line" />
         </li>
       ))}
     </ul>
@@ -71,7 +73,7 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
   const [rows, setRows] = useState<PaymentEvent[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [now, setNow] = useState(() => Date.now());
-  const [pulsing, setPulsing] = useState<string[]>([]);
+  const [glowing, setGlowing] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -95,24 +97,25 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
 
   useEffect(() => {
     if (highlightIds.length === 0) return;
-    setPulsing(highlightIds);
-    const t = setTimeout(() => setPulsing([]), PULSE_MS);
+    setGlowing(highlightIds);
+    const t = setTimeout(() => setGlowing([]), PULSE_MS);
     return () => clearTimeout(t);
   }, [highlightIds]);
 
   if (status === 'loading') return <SkeletonRows />;
   if (status === 'error') {
     return (
-      <p role="alert" className="rounded-md bg-no-tint px-3 py-3 text-base font-semibold text-no">
+      <p role="alert" className="rounded-card border border-no/40 bg-card px-4 py-4 text-body text-no">
         Ledger padh nahi paaye. Page reload karke dekhiye.
       </p>
     );
   }
   if (rows.length === 0) {
     return (
-      <p className="px-3 py-6 text-base text-ink-soft">
-        Abhi tak koi payment nahi. Naya payment aate hi yahan dikhega aur bola jayega.
-      </p>
+      <div className="rounded-card border border-line bg-card px-4 py-8 text-center">
+        <p className="text-body-lg font-medium text-fg">Abhi tak koi payment nahi</p>
+        <p className="mt-1 text-body text-muted">Naya payment aate hi yahan dikhega aur bola jayega.</p>
+      </div>
     );
   }
 
@@ -120,21 +123,23 @@ export default function LedgerList({ highlightIds, source = ledgerDb }: LedgerLi
   const today = rows.filter((r) => r.timestamp_ist >= todayStart);
   const earlier = rows.filter((r) => r.timestamp_ist < todayStart);
 
-  const group = (title: string, list: PaymentEvent[]) => list.length > 0 && (
-    <div>
-      <h2 className="mb-1 mt-5 text-base font-semibold text-ink-soft">{title} · {list.length}</h2>
-      <ul className="divide-y divide-line border-y border-line">
+  const section = (title: string, list: PaymentEvent[]) => list.length > 0 && (
+    <section aria-label={title}>
+      <h2 className="sticky top-14 z-sticky bg-bg py-2 text-label font-medium text-muted">
+        {title} · {list.length}
+      </h2>
+      <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-card shadow-card">
         {list.map((r) => (
-          <LedgerRow key={r.event_id} row={r} now={now} todayStart={todayStart} pulsing={pulsing.includes(r.event_id)} />
+          <LedgerRow key={r.event_id} row={r} now={now} todayStart={todayStart} glowing={glowing.includes(r.event_id)} />
         ))}
       </ul>
-    </div>
+    </section>
   );
 
   return (
-    <div>
-      {group('Aaj', today)}
-      {group('Pehle', earlier)}
+    <div className="flex flex-col gap-4">
+      {section('Aaj', today)}
+      {section('Pehle', earlier)}
     </div>
   );
 }

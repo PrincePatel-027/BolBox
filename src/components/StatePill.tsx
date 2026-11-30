@@ -17,24 +17,25 @@ const LABEL: Record<VoiceState, string> = {
 };
 
 const DOT: Record<VoiceState, string> = {
-  BOOT_LOCKED: 'bg-ink-mute',
-  IDLE_LISTENING: 'bg-got',
-  ANNOUNCING_PAYMENT: 'bg-ink',
-  RESOLVING_LEDGER: 'bg-ink',
-  SPEAKING_RESPONSE: 'bg-ink',
-  COOLDOWN_GUARD: 'bg-ink-mute',
-  MUTED: 'bg-wait-strong',
-  FALLBACK_TEXT_ONLY: 'bg-ink-mute',
+  BOOT_LOCKED: 'bg-muted',
+  IDLE_LISTENING: 'bg-ok',
+  ANNOUNCING_PAYMENT: 'bg-accent',
+  RESOLVING_LEDGER: 'bg-accent',
+  SPEAKING_RESPONSE: 'bg-accent',
+  COOLDOWN_GUARD: 'bg-muted',
+  MUTED: 'bg-wait',
+  FALLBACK_TEXT_ONLY: 'bg-muted',
 };
 
 export default function StatePill({ voiceState, transcript }: StatePillProps) {
   return (
-    <div aria-live="polite" className="flex min-h-12 items-center gap-3">
-      <span className="inline-flex shrink-0 items-center gap-2 rounded-md border border-ink px-2.5 py-1 text-sm font-bold">
-        <span className={`h-2.5 w-2.5 rounded-full ${DOT[voiceState]}`} aria-hidden="true" />
+    <div aria-live="polite" className="flex min-h-12 items-center gap-3 rounded-card border border-line bg-card px-4 shadow-card">
+      <span className="inline-flex shrink-0 items-center gap-2 text-label font-medium text-fg">
+        <span className={`h-2 w-2 rounded-full ${DOT[voiceState]}`} aria-hidden="true" />
         {LABEL[voiceState]}
       </span>
-      <p className={`min-w-0 truncate text-base ${transcript ? 'text-ink' : 'text-ink-mute'}`}>
+      <span className="h-4 w-px shrink-0 bg-line" aria-hidden="true" />
+      <p className={`min-w-0 truncate text-body ${transcript ? 'text-fg' : 'text-muted'}`}>
         {transcript || 'Boliye: “BolBox, abhi 180 aaya kya?”'}
       </p>
     </div>

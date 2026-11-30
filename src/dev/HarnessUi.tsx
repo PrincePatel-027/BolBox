@@ -114,8 +114,8 @@ function createSampleLedger(): SampleLedger {
 
 function HarnessSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="my-6 border-t-4 border-slate-300 pt-2">
-      <h3 className="px-4 text-sm font-bold uppercase tracking-wide text-slate-500">{title}</h3>
+    <section className="my-6 border-t border-line pt-2">
+      <h3 className="px-4 text-sm font-medium text-muted">{title}</h3>
       {children}
     </section>
   );
@@ -138,7 +138,7 @@ function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
         onToggleLang={() => setLang((l) => (l === 'hi' ? 'en' : 'hi'))}
         source={sample.source}
       >
-        <div className="rounded-xl border border-dashed border-slate-400 p-4 text-sm text-slate-600">
+        <div className="rounded-xl border border-dashed border-line p-4 text-body text-muted">
           Simulator drawer slot (T2)
         </div>
       </CounterMirror>
@@ -146,7 +146,7 @@ function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
   );
 }
 
-const btn = 'min-h-12 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white';
+const btn = 'min-h-12 rounded-lg bg-fg px-4 text-label font-medium text-bg';
 
 // ---- T11b: LedgerList + StatePill ----
 const VOICE_STATES: VoiceState[] = ['BOOT_LOCKED', 'IDLE_LISTENING', 'ANNOUNCING_PAYMENT',
@@ -162,14 +162,14 @@ function SectionLedgerAndPill({ sample }: { sample: SampleLedger }) {
     <HarnessSection title="T11b LedgerList + StatePill: expect Aaj · 16, Pehle · 2, Suresh UTR 0411">
       <div className="flex flex-wrap items-center gap-2 px-4 py-2">
         <select
-          className="min-h-12 rounded-lg border border-slate-400 px-2"
+          className="min-h-12 rounded-lg border border-line bg-card text-fg px-2"
           value={voiceState}
           onChange={(e) => setVoiceState(e.target.value as VoiceState)}
         >
           {VOICE_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <input
-          className="min-h-12 min-w-0 flex-1 rounded-lg border border-slate-400 px-2"
+          className="min-h-12 min-w-0 flex-1 rounded-lg border border-line bg-card text-fg px-2"
           value={transcript}
           onChange={(e) => setTranscript(e.target.value)}
           aria-label="Transcript"
@@ -266,7 +266,7 @@ function SectionFakeScreenshot({ sample }: { sample: SampleLedger }) {
         >
           Open fake screenshot
         </button>
-        <span className="text-sm text-slate-700">
+        <span className="text-label text-muted">
           Sample rows before: {before ?? 'none'} · now: {sample.rows().length}
           {' '}(sample ledger; the IndexedDB check needs T1)
         </span>
@@ -290,7 +290,7 @@ function SectionQuickSpeak() {
   return (
     <HarnessSection title="T14 QuickSpeak: each chip and the text box pass their exact text to the spy">
       <div className="flex flex-wrap items-center gap-3 px-4 py-2">
-        <span className="text-sm text-slate-700">Mic unavailable detected: {String(detected)}</span>
+        <span className="text-label text-muted">Mic unavailable detected: {String(detected)}</span>
         <button type="button" className={btn} onClick={() => setForced((f) => !f)}>
           {forced ? 'Stop forcing mic-unavailable' : 'Force mic-unavailable'}
         </button>
@@ -300,7 +300,7 @@ function SectionQuickSpeak() {
           micUnavailable={detected || forced}
           handleTranscript={(t) => setReceived((r) => [t, ...r].slice(0, 10))}
         />
-        <ol className="mt-2 text-sm text-slate-800">
+        <ol className="mt-2 text-label text-fg">
           {received.map((t, i) => <li key={`${i}-${t}`}>handleTranscript("{t}")</li>)}
         </ol>
       </div>
