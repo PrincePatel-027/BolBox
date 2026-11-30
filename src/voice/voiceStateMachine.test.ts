@@ -330,6 +330,47 @@ describe('voiceStateMachine (T10, fake recogniser and fake speaker)', () => {
     for (const id of ['j-3', 'j-4']) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBeNull(); // R1.5
   });
 
+  for (const status of ['PENDING', 'RECEIVED'] as const) {
+    it(`(n-${status[0]}) a ${status} row arriving while the MUTE line plays is never played (R8.2, R1.5)`, async () => {
+      const m = setup();
+      const mutedAtPlay: boolean[] = [];
+      const play = speaker.play.bind(speaker);
+      speaker.play = (item) => { mutedAtPlay.push(m.isMuted()); return play(item); };
+
+      await m.handleTranscript('BolBox, chup ho jao', 'chip');
+      expect(speaker.items).toHaveLength(1); // the mute line is playing
+      await m.handlePaymentEvent(payment({
+        event_id: 'n-1', amount_paise: 45000, status, utr: status === 'RECEIVED' ? '431215699999' : null,
+      }));
+      await m.handleTranscript('BolBox, aaj ka total kitna hua', 'chip'); // a reply waiting too
+      speaker.finish();
+      await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+      await tick(5000);
+      expect(m.isMuted()).toBe(true);
+      expect(m.getState()).toBe('MUTED');
+      expect(speaker.items).toHaveLength(1);
+      expect(mutedAtPlay).toEqual([false]);
+      const row = (await allRows(100)).find((r) => r.event_id === 'n-1');
+      expect(row).toBeDefined(); // still in the ledger
+      expect(row?.announced_at).toBeNull();
+    });
+  }
+
+  it('MUTE then UNMUTE right after: the unmute line still plays and the app ends unmuted', async () => {
+    const m = setup();
+    await m.handleTranscript('BolBox, chup ho jao', 'chip');
+    await m.handleTranscript('BolBox, bolo', 'chip'); // before the mute line has finished
+    await m.handlePaymentEvent(payment({ event_id: 'u-1', amount_paise: 4500 }));
+    await drain(m);
+    expect(speaker.items.map((x) => x.eventId ?? x.text)).toEqual([
+      'BolBox chup. Phir bolne ke liye bolo BolBox bolo.', 'u-1', 'Theek hai.',
+    ]);
+    expect(m.isMuted()).toBe(false);
+    await tick(COOLDOWN_MS);
+    expect(m.getState()).toBe('IDLE_LISTENING');
+    expect((await allRows(100)).find((r) => r.event_id === 'u-1')?.announced_at).toBe(NOW);
+  });
+
   it('two network errors fall back to text only, and chips still answer', async () => {
     const m = setup();
     rec.onError?.('network');

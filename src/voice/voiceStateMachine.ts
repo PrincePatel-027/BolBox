@@ -37,6 +37,8 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
   let muted = false;
   let lang: Lang = 'hi';
   let lastReply: string | null = null;
+  let muteToken = 0;
+  let pendingMute = 0; // token of the MUTE whose confirmation is queued or playing, else 0
   let cooldownTimer: ReturnType<typeof setTimeout> | null = null;
   let restartTimer: ReturnType<typeof setTimeout> | null = null;
   let noSpeechStreak = 0;
@@ -202,11 +204,20 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
         lastReply = text;
       }
       if (result.kind === 'CONTROL_DONE' && result.action === 'MUTE') {
-        // D14: speak the confirmation, then mute
+        // D14: speak the confirmation, then mute. When mute takes effect, drop everything still
+        // waiting (R8.2, R1.5): a payment that arrived during the confirmation is in the ledger
+        // but is never chimed or spoken, and its announced_at stays null.
+        const token = ++muteToken;
+        pendingMute = token;
         onDone = () => {
+          if (pendingMute !== token) return; // an UNMUTE arrived before the mute took effect
+          pendingMute = 0;
           muted = true;
+          queue.clear();
           void setPrefs({ muted: true }).catch(() => {});
         };
+      } else if (result.kind === 'CONTROL_DONE' && result.action === 'UNMUTE') {
+        pendingMute = 0; // cancels a MUTE whose confirmation has not finished yet
       }
 
       enqueueReply(text, { chime: result.kind === 'AMOUNT_NOT_FOUND' ? 'caution' : null, onDone });
