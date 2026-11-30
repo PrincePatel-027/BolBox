@@ -113,7 +113,8 @@ export default function App() {
       >
         <SimulatorDrawer adapter={simulatorAdapter} onReset={() => { void resetToSeed(); }} />
       </CounterMirror>
-      <QuickSpeak micUnavailable={micUnavailable} handleTranscript={(t) => { void machine.handleTranscript(t, 'chip'); }} />
+      {/* R11.3: a mic denied or failing mid-shift (FALLBACK_TEXT_ONLY) expands the chips with the note too */}
+      <QuickSpeak micUnavailable={micUnavailable || voiceState === 'FALLBACK_TEXT_ONLY'} handleTranscript={(t) => { void machine.handleTranscript(t, 'chip'); }} />
       <FakeScreenshotModal open={screenshotOpen} onClose={() => setScreenshotOpen(false)} />
     </>
   );

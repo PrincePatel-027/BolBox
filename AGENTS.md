@@ -23,7 +23,7 @@ Zero hardware. Payments from PhonePe, GPay, Paytm and BHIM land in one local led
 - Web Audio API oscillators for chimes (no audio files to fetch)
 - Vitest for tests
 - No backend, no server, no database, no auth
-- Deploy target: Vercel static build over HTTPS
+- Deploy target: Cloudflare Workers, static assets only (`wrangler.jsonc` serves the built `./dist`; `npm run build`, no secrets)
 
 Install nothing else unless a task in `docs/TASKS.md` names the package.
 
