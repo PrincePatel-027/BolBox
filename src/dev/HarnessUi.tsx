@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from 'react';
 import CounterMirror, { type LedgerSource } from '../components/CounterMirror';
 import FakeScreenshotModal from '../components/FakeScreenshotModal';
+import QuickSpeak from '../components/QuickSpeak';
 import type { Lang, PaymentEvent, PspApp, ResolvedResult, TxnStatus, VoiceState } from '../types';
 
 const MIN = 60_000;
@@ -268,6 +269,38 @@ function SectionFakeScreenshot({ sample }: { sample: SampleLedger }) {
   );
 }
 
+// ---- T14: QuickSpeak ----
+// Harness-only detection; the real check is recognition.ts (T10), wired in T15.
+function harnessMicUnavailable(): boolean {
+  const w = window as unknown as Record<string, unknown>;
+  return 'brave' in navigator || !('SpeechRecognition' in w || 'webkitSpeechRecognition' in w);
+}
+
+function SectionQuickSpeak() {
+  const [detected] = useState(harnessMicUnavailable);
+  const [forced, setForced] = useState(false);
+  const [received, setReceived] = useState<string[]>([]);
+  return (
+    <HarnessSection title="T14 QuickSpeak — each chip and the text box pass their exact text to the spy">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-2">
+        <span className="text-sm text-slate-700">Mic unavailable detected: {String(detected)}</span>
+        <button type="button" className={btn} onClick={() => setForced((f) => !f)}>
+          {forced ? 'Stop forcing mic-unavailable' : 'Force mic-unavailable'}
+        </button>
+      </div>
+      <div className="px-4">
+        <QuickSpeak
+          micUnavailable={detected || forced}
+          handleTranscript={(t) => setReceived((r) => [t, ...r].slice(0, 10))}
+        />
+        <ol className="mt-2 text-sm text-slate-800">
+          {received.map((t, i) => <li key={`${i}-${t}`}>handleTranscript("{t}")</li>)}
+        </ol>
+      </div>
+    </HarnessSection>
+  );
+}
+
 export default function HarnessUi() {
   const [sample] = useState(createSampleLedger);
   return (
@@ -277,6 +310,7 @@ export default function HarnessUi() {
       <SectionLedgerAndPill sample={sample} />
       <SectionAlertBanner sample={sample} />
       <SectionFakeScreenshot sample={sample} />
+      <SectionQuickSpeak />
     </section>
   );
 }
