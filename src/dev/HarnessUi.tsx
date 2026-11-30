@@ -3,6 +3,7 @@
 // be merged yet. They are NOT the real ledger.
 import { useState, type ReactNode } from 'react';
 import CounterMirror, { type LedgerSource } from '../components/CounterMirror';
+import FakeScreenshotModal from '../components/FakeScreenshotModal';
 import type { Lang, PaymentEvent, PspApp, ResolvedResult, TxnStatus, VoiceState } from '../types';
 
 const MIN = 60_000;
@@ -243,6 +244,30 @@ function SectionAlertBanner({ sample }: { sample: SampleLedger }) {
   );
 }
 
+// ---- T13: FakeScreenshotModal ----
+function SectionFakeScreenshot({ sample }: { sample: SampleLedger }) {
+  const [open, setOpen] = useState(false);
+  const [before, setBefore] = useState<number | null>(null);
+  return (
+    <HarnessSection title="T13 FakeScreenshotModal — opens over the page, tap closes, row count unchanged">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-2">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => { setBefore(sample.rows().length); setOpen(true); }}
+        >
+          Open fake screenshot
+        </button>
+        <span className="text-sm text-slate-700">
+          Sample rows before: {before ?? '—'} · now: {sample.rows().length}
+          {' '}(sample ledger; the IndexedDB check needs T1)
+        </span>
+      </div>
+      <FakeScreenshotModal open={open} onClose={() => setOpen(false)} />
+    </HarnessSection>
+  );
+}
+
 export default function HarnessUi() {
   const [sample] = useState(createSampleLedger);
   return (
@@ -251,6 +276,7 @@ export default function HarnessUi() {
       <SectionCounterMirror sample={sample} />
       <SectionLedgerAndPill sample={sample} />
       <SectionAlertBanner sample={sample} />
+      <SectionFakeScreenshot sample={sample} />
     </section>
   );
 }
