@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from './hinglishParser';
+import { resolve } from './intentResolver';
+import { reply } from './replyTemplates';
+import { payerNames, resetToSeed } from '../data/ledgerDb';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -191,6 +194,53 @@ describe('parse: INTENTS §7 table, intent and slots (T7b)', () => {
   });
 });
 
+// Reply shapes against the pinned seed (ARCHITECTURE §7) built at 14:00 IST.
+const SURESH = 'Haan, 2 minute pehle Suresh Kumar se 180 rupaye GPay par mile. UTR 0411.';
+const ANITA = 'Haan, 6 minute pehle Anita Verma se 250 rupaye PhonePe par mile. UTR 4812.';
+const PRIYA = 'Haan, 1 minute pehle Priya Nair se 120 rupaye Paytm par mile. UTR 5903.';
+const TWO_150 = '2 payment mile 150 rupaye ke. 7 minute pehle Ramesh Gupta se, 11 minute pehle Meena Devi se.';
+const SURESH_PAYER = 'Haan, Suresh Kumar se 2 minute pehle 180 rupaye GPay par aaye.';
+const LAST = 'Aakhiri payment 1 minute pehle Priya Nair se 120 rupaye Paytm par aaya.';
+const notFound = (rupees: number) =>
+  `Savdhaan! Pichle 15 minute mein ${rupees} rupaye ka koi payment nahi aaya. Apna UPI app check karein.`;
+const shapes: Record<number, string> = {
+  7: SURESH, 8: SURESH, 9: SURESH, 10: SURESH, 11: SURESH, 12: SURESH,
+  13: TWO_150, 14: ANITA, 15: ANITA,
+  16: notFound(125), 17: notFound(175), 18: notFound(350), 19: notFound(750), 20: notFound(2500),
+  21: notFound(1250),
+  22: 'Haan, 12 minute pehle Imran Shaikh se 60 rupaye BHIM par mile. UTR 6140.',
+  23: notFound(200), 24: notFound(50), 25: notFound(500), 26: notFound(500), 27: notFound(500),
+  28: PRIYA, 29: TWO_150,
+  30: 'Savdhaan! 180 rupaye ka koi payment us waqt ke aas paas nahi aaya. Apna UPI app check karein.',
+  31: 'Savdhaan! 180 rupaye ka koi payment kal nahi aaya. Apna UPI app check karein.',
+  32: PRIYA, 33: SURESH_PAYER, 34: SURESH_PAYER, 35: SURESH_PAYER, 36: TWO_150,
+  37: 'Rohit se koi payment ledger mein nahi hai.',
+  38: 'Haan, Anita Verma se 6 minute pehle 250 rupaye PhonePe par aaye.',
+  39: LAST, 40: LAST, 41: LAST, 42: LAST,
+  43: 'Aaj 16 payment mein 2045 rupaye aaye hain.',
+  44: 'Aaj PhonePe par 5 payment mein 990 rupaye aaye hain.',
+  45: 'Aaj GPay par 6 payment mein 690 rupaye aaye hain.',
+  46: 'Kal 2 payment mein 400 rupaye aaye the.',
+  47: 'Pichle ek ghante mein 8 payment mein 1060 rupaye aaye.',
+  48: 'Aaj 16 payment mein 2045 rupaye aaye hain.',
+};
+
 describe('parse: INTENTS §7 reply shapes (T9)', () => {
-  for (const [n, u] of rows.filter(([n]) => n >= 7 && n <= 48)) it.todo(`#${n} reply shape for "${u}"`);
+  beforeEach(async () => {
+    // Only Date is faked here: fake-indexeddb schedules its own work on real timers.
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    await resetToSeed();
+  });
+
+  for (const [n, u] of rows.filter(([n]) => n >= 7 && n <= 48)) {
+    it(`#${n} reply shape for "${u}"`, async () => {
+      if (n === 48) vi.setSystemTime(LATE);
+      const knownPayers = await payerNames();
+      const text = reply(await resolve(parse(u, { knownPayers }), Date.now()), 'hi');
+      expect(text).toBe(shapes[n]);
+      expect(text.length).toBeLessThanOrEqual(180);
+    });
+  }
 });
