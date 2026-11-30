@@ -1,7 +1,9 @@
 // J's lane: data + adapters sections (T1, T2). Append-only.
 import { useEffect, useState } from 'react';
 import type { PaymentEvent } from '../types';
-import { allRows, istDayBounds, seedIfEmpty, subscribe, summary } from '../data/ledgerDb';
+import { addEvent, allRows, istDayBounds, resetToSeed, seedIfEmpty, subscribe, summary } from '../data/ledgerDb';
+import { simulatorAdapter } from '../adapters/simulatorAdapter';
+import SimulatorDrawer from '../components/SimulatorDrawer';
 
 function rupees(paise: number): string {
   return `₹${(paise / 100).toLocaleString('en-IN')}`;
@@ -55,11 +57,53 @@ function LedgerSection() {
   );
 }
 
+// T2: the drawer wired to the real simulatorAdapter and ledgerDb.
+function SimulatorSection() {
+  const [screenshots, setScreenshots] = useState(0);
+  const [status, setStatus] = useState('');
+
+  useEffect(() => {
+    simulatorAdapter.start((e) => {
+      addEvent(e).then(
+        (r) => setStatus(`${r}: ${rupees(e.amount_paise)} ${e.psp_app} ${e.status} ${e.event_id}`),
+        (err) => setStatus(`write failed: ${String(err)}`),
+      );
+    });
+    const off = simulatorAdapter.onScreenshot(() => setScreenshots((n) => n + 1));
+    return () => {
+      off();
+      simulatorAdapter.stop();
+    };
+  }, []);
+
+  return (
+    <section>
+      <h3>T2 simulator</h3>
+      <p>
+        Last event: <span data-testid="t2-status">{status || 'none'}</span> · Fake screenshot flag raised:{' '}
+        <span data-testid="t2-screenshot">{screenshots}</span>
+      </p>
+      <div className="max-w-md">
+        <SimulatorDrawer
+          adapter={simulatorAdapter}
+          onReset={() => {
+            resetToSeed().then(
+              () => setStatus('reset to seed'),
+              (err) => setStatus(`reset failed: ${String(err)}`),
+            );
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
 export default function HarnessData() {
   return (
     <section>
       <h2>Data</h2>
       <LedgerSection />
+      <SimulatorSection />
     </section>
   );
 }
