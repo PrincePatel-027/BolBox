@@ -3,7 +3,7 @@
 // be merged yet. They are NOT the real ledger.
 import { useState, type ReactNode } from 'react';
 import CounterMirror, { type LedgerSource } from '../components/CounterMirror';
-import type { Lang, PaymentEvent, PspApp, TxnStatus } from '../types';
+import type { Lang, PaymentEvent, PspApp, TxnStatus, VoiceState } from '../types';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -144,12 +144,68 @@ function SectionCounterMirror({ sample }: { sample: SampleLedger }) {
   );
 }
 
+const btn = 'min-h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold text-white';
+
+// ---- T11b: LedgerList + StatePill ----
+const VOICE_STATES: VoiceState[] = ['BOOT_LOCKED', 'IDLE_LISTENING', 'ANNOUNCING_PAYMENT',
+  'RESOLVING_LEDGER', 'SPEAKING_RESPONSE', 'COOLDOWN_GUARD', 'MUTED', 'FALLBACK_TEXT_ONLY'];
+
+function SectionLedgerAndPill({ sample }: { sample: SampleLedger }) {
+  const [voiceState, setVoiceState] = useState<VoiceState>('IDLE_LISTENING');
+  const [transcript, setTranscript] = useState('BolBox, abhi 180 aaya kya?');
+  const [highlightIds, setHighlightIds] = useState<string[]>([]);
+  const addSimulated = (status: TxnStatus) =>
+    sample.add(sampleRow(450, 'PhonePe', 'Test Customer', Date.now(), null, status));
+  return (
+    <HarnessSection title="T11b LedgerList + StatePill — expect Aaj · 16, Pehle · 2, Suresh UTR ••0411">
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+        <select
+          className="min-h-11 rounded-lg border border-slate-400 px-2"
+          value={voiceState}
+          onChange={(e) => setVoiceState(e.target.value as VoiceState)}
+        >
+          {VOICE_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <input
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-400 px-2"
+          value={transcript}
+          onChange={(e) => setTranscript(e.target.value)}
+          aria-label="Transcript"
+        />
+        <button type="button" className={btn} onClick={() => setTranscript('ignored (no trigger word)')}>Ignored line</button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => setHighlightIds(sample.rows().filter((r) => r.payer_name === 'Suresh Kumar').map((r) => r.event_id))}
+        >
+          Highlight Suresh
+        </button>
+        <button type="button" className={btn} onClick={() => addSimulated('PENDING')}>Add ₹450 PENDING</button>
+        <button type="button" className={btn} onClick={() => addSimulated('FAILED')}>Add ₹450 FAILED</button>
+        <button type="button" className={btn} onClick={() => sample.reset()}>Reset sample rows</button>
+      </div>
+      <CounterMirror
+        voiceState={voiceState}
+        transcript={transcript}
+        muted={voiceState === 'MUTED'}
+        lang="hi"
+        highlightIds={highlightIds}
+        banner={null}
+        onToggleMute={() => {}}
+        onToggleLang={() => {}}
+        source={sample.source}
+      />
+    </HarnessSection>
+  );
+}
+
 export default function HarnessUi() {
   const [sample] = useState(createSampleLedger);
   return (
     <section>
       <h2>UI</h2>
       <SectionCounterMirror sample={sample} />
+      <SectionLedgerAndPill sample={sample} />
     </section>
   );
 }

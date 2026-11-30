@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import * as ledgerDb from '../data/ledgerDb';
 import type { Lang, PaymentEvent, PspApp, ResolvedResult, VoiceState } from '../types';
+import LedgerList from './LedgerList';
+import StatePill from './StatePill';
 
 // The slice of ledgerDb the screen reads. Defaults to the real ledger; the dev harness
 // passes sample rows while the data lane is not merged.
@@ -104,11 +106,11 @@ export default function CounterMirror({
           </header>
 
           <section aria-label="Voice state" className="px-4 py-3 lg:px-0">
-            <div className="rounded-xl border border-dashed border-slate-400 p-3 text-sm text-slate-600">State pill (T11b)</div>
+            <StatePill voiceState={voiceState} transcript={transcript} />
           </section>
 
           <section aria-label="Ledger" className="px-4 pb-6 lg:px-0">
-            <div className="rounded-xl border border-dashed border-slate-400 p-3 text-sm text-slate-600">Ledger (T11b)</div>
+            <LedgerList highlightIds={highlightIds} source={source} />
           </section>
         </main>
 
