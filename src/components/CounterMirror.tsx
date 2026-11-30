@@ -112,12 +112,12 @@ export default function CounterMirror({
   const ThemeIcon = theme === 'dark' ? SunIcon : MoonIcon;
 
   return (
-    <div className="min-h-[100dvh] bg-bg text-fg wide:grid wide:h-[100dvh] wide:grid-cols-[3fr_2fr] wide:overflow-hidden">
+    <div className="flex min-h-[100dvh] flex-col bg-bg text-fg wide:grid wide:h-[100dvh] wide:grid-cols-[3fr_2fr] wide:overflow-hidden">
       <section
         aria-label="BolBox soundbox"
-        className="flex items-center justify-center px-4 py-4 wide:h-full wide:px-8 wide:py-8"
+        className="order-2 flex items-center justify-center px-4 pb-4 wide:order-none wide:h-full wide:px-8 wide:py-8"
       >
-        <div className="flex w-full items-center justify-center max-wide:max-h-[40vh] wide:h-full">
+        <div className="flex w-full items-center justify-center wide:h-full">
           <SoundBox
             voiceState={voiceState}
             muted={muted}
@@ -134,8 +134,8 @@ export default function CounterMirror({
         </div>
       </section>
 
-      <div className="relative flex flex-col border-line wide:h-full wide:min-h-0 wide:border-l wide:bg-card">
-        <header className="flex min-h-14 items-center justify-between gap-2 border-b border-line px-4">
+      <div className="contents border-line wide:relative wide:flex wide:h-full wide:min-h-0 wide:flex-col wide:border-l wide:bg-card">
+        <header className="order-1 flex min-h-14 items-center justify-between gap-2 px-4 wide:order-none wide:border-b wide:border-line">
           <p className="text-title font-semibold tracking-tight">BolBox</p>
           <div className="flex items-center gap-1">
             <button
@@ -161,10 +161,10 @@ export default function CounterMirror({
         </header>
 
         {/* DOM order sets the focus order: Ask BolBox first, then the list. */}
-        <div className="flex flex-col wide:min-h-0 wide:flex-1">
+        <div className="order-3 flex flex-col wide:order-none wide:min-h-0 wide:flex-1">
           <section
             aria-label="Ask BolBox"
-            className="order-1 border-b border-line px-4 py-4 wide:order-2 wide:min-h-0 wide:flex-[2] wide:overflow-y-auto wide:border-b-0 wide:border-t"
+            className="order-1 border-y border-line bg-card px-4 py-4 wide:order-2 wide:bg-transparent wide:min-h-0 wide:flex-[2] wide:overflow-y-auto wide:border-b-0 wide:border-t"
           >
             {ask}
             {transcript && (

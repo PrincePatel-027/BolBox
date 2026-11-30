@@ -59,11 +59,11 @@ export default function QuickSpeak({ handleTranscript, micUnavailable, voiceStat
 
   return (
     <div>
-      <h2 className="text-body-lg font-medium text-fg">Ask BolBox</h2>
+      <h2 className="sr-only text-body-lg font-medium text-fg wide:not-sr-only">Ask BolBox</h2>
 
-      <div role="status" className="mt-3 flex items-center gap-4">
+      <div role="status" className="flex items-center gap-3 wide:mt-3 wide:gap-4">
         <span
-          className={`relative inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full border ${
+          className={`relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border wide:h-16 wide:w-16 ${
             mic.live ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-raised text-muted'
           }`}
         >
@@ -78,24 +78,25 @@ export default function QuickSpeak({ handleTranscript, micUnavailable, voiceStat
       )}
 
       <h3 className="mt-4 text-label font-medium text-muted">Try saying</h3>
-      <div className="mt-2 flex flex-wrap gap-2">
+      {/* Phone: one swipeable row. Wide: wrapped. */}
+      <div className="-mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1 wide:mx-0 wide:flex-wrap wide:overflow-visible wide:px-0">
         {CHIPS.map((label) => (
           <button
             key={label}
             type="button"
             onClick={() => handleTranscript(label)}
-            className="press min-h-12 rounded-full border border-line bg-card px-4 py-2 text-left text-body text-fg hover:border-muted/60"
+            className="press min-h-12 shrink-0 snap-start whitespace-nowrap rounded-full border border-line bg-card px-4 py-2 text-left text-body text-fg hover:border-muted/60 wide:shrink wide:whitespace-normal"
           >
             {label}
           </button>
         ))}
       </div>
 
-      <form onSubmit={submit} className="mt-4">
-        <label htmlFor={inputId} className="text-label font-medium text-muted">
+      <form onSubmit={submit} className="mt-3 wide:mt-4">
+        <label htmlFor={inputId} className="sr-only text-label font-medium text-muted wide:not-sr-only">
           Likh kar poochhiye (BolBox se shuru karein)
         </label>
-        <div className="mt-2 flex gap-2">
+        <div className="flex gap-2 wide:mt-2">
           <input
             id={inputId}
             value={text}

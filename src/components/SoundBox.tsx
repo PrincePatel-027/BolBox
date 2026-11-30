@@ -60,20 +60,40 @@ export default function SoundBox({
   voiceState, muted, lang, banner, shown, totals, failed, now, todayStart, onToggleMute, onToggleLang,
 }: SoundBoxProps) {
   const ring = RING[voiceState];
+  const muteLabel = muted ? 'Muted. Unmute BolBox' : 'Sound on. Mute BolBox';
+  const langLabel = lang === 'hi' ? 'Language Hindi. Switch to English' : 'Language English. Switch to Hindi';
+  const MuteIcon = muted ? SpeakerOffIcon : SpeakerOnIcon;
+  const phoneButton = 'press inline-flex h-12 w-12 items-center justify-center rounded-full border border-line bg-card text-fg';
   return (
-    <div className="w-full max-w-[34rem] rounded-[2.5rem] border border-line bg-raised p-4 shadow-toast wide:p-6">
-      <div className="flex items-center gap-4 wide:flex-col wide:gap-6">
-        <Grille voiceState={voiceState} />
+    <div className="w-full max-w-[34rem] rounded-[1.75rem] border border-line bg-raised p-3 shadow-card wide:rounded-[2.5rem] wide:p-6 wide:shadow-toast">
+      {/* Phone: one slim row with a small grille, the state word and icon buttons */}
+      <div className="mb-3 flex items-center gap-3 wide:hidden">
+        <span className="relative inline-flex h-12 w-12 shrink-0" aria-hidden="true">
+          <span className={`absolute inset-0 rounded-full border-[3px] ${ring.tone} ${ring.motion}`} />
+          <span className="absolute inset-1.5 rounded-full border border-line bg-bg" />
+        </span>
+        <p className="min-w-0 flex-1 truncate text-body font-medium text-fg">{ring.word}</p>
+        <button type="button" onClick={onToggleMute} aria-pressed={muted} aria-label={muteLabel} className={`${phoneButton} ${muted ? 'text-wait' : ''}`}>
+          <MuteIcon className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={onToggleLang} aria-label={langLabel} className={`${phoneButton} text-label font-medium`}>
+          {lang === 'hi' ? 'हि' : 'En'}
+        </button>
+      </div>
+
+      <div className="wide:flex wide:flex-col wide:items-center wide:gap-6">
+        <span className="hidden wide:block"><Grille voiceState={voiceState} /></span>
 
         <div
           aria-live="polite"
           aria-label="BolBox display"
-          className="relative min-h-[9.5rem] min-w-0 flex-1 self-stretch rounded-inner border border-line bg-card p-4 wide:min-h-[13rem] wide:w-full wide:flex-none"
+          className="relative min-h-[8.5rem] min-w-0 rounded-inner border border-line bg-card p-4 wide:min-h-[13rem] wide:w-full"
         >
-          <p className="flex items-center gap-2 text-label font-medium text-muted">
+          <p className="hidden items-center gap-2 text-label font-medium text-muted wide:flex">
             <span className={`h-2 w-2 rounded-full border-2 ${ring.tone}`} aria-hidden="true" />
             {ring.word}
           </p>
+          <span className="sr-only wide:hidden">{ring.word}</span>
 
           {failed && <p className="mt-3 text-body text-no">Ledger padh nahi paaye. Page reload karke dekhiye.</p>}
           {!failed && !shown && (
@@ -83,7 +103,7 @@ export default function SoundBox({
           )}
           {!failed && shown && (
             <>
-              <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 wide:mt-2">
                 <p className="text-figure font-medium tracking-tight text-fg wide:text-hero">{formatRupees(shown.amount_paise)}</p>
                 <StatusMark status={shown.status} />
               </div>
@@ -107,7 +127,7 @@ export default function SoundBox({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap justify-center gap-3 wide:mt-6">
+      <div className="mt-6 hidden flex-wrap justify-center gap-3 wide:flex">
         <button
           type="button"
           onClick={onToggleMute}
