@@ -71,8 +71,8 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
     hooks: {
       onItemStart(item) {
         clearTimers();
-        // eventId marks a payment line, including a simulator PENDING/FAILED one sent as kind 'reply'
-        setState(item.kind === 'payment' || item.eventId ? 'ANNOUNCING_PAYMENT' : 'SPEAKING_RESPONSE');
+        // every ledger row, RECEIVED or simulator PENDING/FAILED, is a 'payment' item with an eventId
+        setState(item.kind === 'payment' ? 'ANNOUNCING_PAYMENT' : 'SPEAKING_RESPONSE');
         rec.abort(); // before the chime and the utterance; the speaker starts after this hook
       },
       onItemEnd(item) {
@@ -239,11 +239,12 @@ export function createVoiceStateMachine(deps: VoiceStateMachineDeps = {}): Voice
       }
       if (inserted !== 'inserted' || muted) return; // MUTED: inserted silently, announced_at stays null
       const received = e.status === 'RECEIVED';
-      // INTENTS §6 / AGENTS §7: a PENDING or FAILED row never joins the queue's coalesced
-      // "Aur {n} payment aaye — kul …" total. The queue merges only kind 'payment' items, so a
-      // simulator status row goes in as its own 'reply'-kind line, with its note, and no paise.
+      // INTENTS §6 / AGENTS §7: a PENDING or FAILED row never joins the coalesced
+      // "Aur {n} payment aaye — kul …" total. It stays a 'payment' item, so it keeps payment
+      // priority over queued replies (R2.4) and plays before a waiting MUTE line (R8.2), but it
+      // carries no paise: the queue counts and merges only items with paise. Its own line has the note.
       queue.enqueue({
-        kind: received ? 'payment' : 'reply',
+        kind: 'payment',
         text: announce(e, lang),
         lang,
         chime: received ? 'confirm' : 'caution',

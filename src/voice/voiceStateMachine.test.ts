@@ -51,6 +51,16 @@ async function until(cond: () => boolean, label: string) {
   if (!cond()) throw new Error(`timed out waiting for ${label}`);
 }
 
+/** Finishes every queued item until the queue goes idle. */
+async function drain(m: { getState(): VoiceState }) {
+  for (let i = 0; i < 20 && m.getState() !== 'COOLDOWN_GUARD'; i++) {
+    const n = speaker.items.length;
+    speaker.finish();
+    await until(() => speaker.items.length > n || m.getState() === 'COOLDOWN_GUARD', 'next item or idle');
+  }
+  await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
+}
+
 let rec: FakeRecognizer;
 let speaker: FakeSpeaker;
 let states: VoiceState[];
@@ -267,22 +277,57 @@ describe('voiceStateMachine (T10, fake recogniser and fake speaker)', () => {
     for (const [id, paise, status] of burst) {
       await m.handlePaymentEvent(payment({ event_id: id, amount_paise: paise, status, utr: status === 'RECEIVED' ? '431215699999' : null }));
     }
-    // first plays at once; the received rows waiting behind it are merged without the ₹450
-    for (let i = 0; i < 3; i++) {
-      await until(() => speaker.items.length === i + 1, `item ${i + 1}`);
-      speaker.finish();
-    }
+    await drain(m);
     const texts = speaker.items.map((x) => x.text);
     expect(texts[0]).toBe('180 rupaye mile — GPay, Suresh Kumar.');
-    expect(texts[1]).toBe('Aur 3 payment aaye — kul 415 rupaye.'); // 45 + 275 + 95, not + 450
-    expect(texts[2]).toMatch(/^450 rupaye PENDING — .*Simulator/);
-    expect(speaker.items[2].chime).toBe('caution');
-    for (const t of texts.slice(0, 2)) expect(t).not.toMatch(/450|PENDING/);
+    // the received rows waiting behind the first are merged without the ₹450: 45 + 275 + 95
+    expect(texts).toContain('Aur 3 payment aaye — kul 415 rupaye.');
+    const pending = speaker.items.filter((x) => /PENDING/.test(x.text));
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ kind: 'payment', chime: 'caution', eventId: 'b-4', paise: undefined });
+    expect(pending[0].text).toMatch(/^450 rupaye PENDING — .*Simulator/);
+    for (const t of texts.filter((x) => x !== pending[0].text)) expect(t).not.toMatch(/450|PENDING/);
     expect(speaker.items).toHaveLength(3);
 
-    await until(() => m.getState() === 'COOLDOWN_GUARD', 'cooldown');
     const rows = await allRows(100);
     for (const [id] of burst) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBe(NOW);
+  });
+
+  it('(h) a PENDING row arriving while a user reply waits plays before that reply (R2.4)', async () => {
+    const m = setup();
+    await m.handlePaymentEvent(payment({ event_id: 'h-1', amount_paise: 4500 }));
+    await m.handleTranscript('BolBox, aaj ka total kitna hua', 'chip'); // queued behind h-1
+    await m.handlePaymentEvent(payment({ event_id: 'h-2', amount_paise: 45000, status: 'PENDING', utr: null }));
+    await drain(m);
+    expect(speaker.items.map((x) => x.eventId ?? x.kind)).toEqual(['h-1', 'h-2', 'reply']);
+    expect(speaker.items[1].text).toMatch(/PENDING.*Simulator/);
+    const rows = await allRows(100);
+    for (const id of ['h-1', 'h-2']) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBe(NOW);
+  });
+
+  it('(j) a PENDING row arriving while the MUTE line waits plays first, unmuted; nothing plays once muted (R8.2)', async () => {
+    const m = setup();
+    const mutedAtPlay: boolean[] = [];
+    const play = speaker.play.bind(speaker);
+    speaker.play = (item) => { mutedAtPlay.push(m.isMuted()); return play(item); };
+
+    await m.handlePaymentEvent(payment({ event_id: 'j-1', amount_paise: 4500 }));
+    await m.handleTranscript('BolBox, chup ho jao', 'chip'); // MUTE confirmation queued behind j-1
+    await m.handlePaymentEvent(payment({ event_id: 'j-2', amount_paise: 45000, status: 'PENDING', utr: null }));
+    await drain(m);
+    expect(speaker.items.map((x) => x.eventId ?? x.kind)).toEqual(['j-1', 'j-2', 'reply']);
+    expect(speaker.items[2].text).toBe('BolBox chup. Phir bolne ke liye bolo BolBox bolo.');
+    expect(mutedAtPlay).toEqual([false, false, false]);
+    expect(m.isMuted()).toBe(true);
+
+    // once muted, neither a PENDING nor a RECEIVED row makes a sound
+    await m.handlePaymentEvent(payment({ event_id: 'j-3', amount_paise: 45000, status: 'PENDING', utr: null }));
+    await m.handlePaymentEvent(payment({ event_id: 'j-4', amount_paise: 4500 }));
+    await tick(5000);
+    expect(speaker.items).toHaveLength(3);
+    const rows = await allRows(100);
+    for (const id of ['j-1', 'j-2']) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBe(NOW);
+    for (const id of ['j-3', 'j-4']) expect(rows.find((r) => r.event_id === id)?.announced_at, id).toBeNull(); // R1.5
   });
 
   it('two network errors fall back to text only, and chips still answer', async () => {
