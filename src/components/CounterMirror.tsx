@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import * as ledgerDb from '../data/ledgerDb';
 import type { Lang, PaymentEvent, PspApp, ResolvedResult, VoiceState } from '../types';
+import AlertBanner from './AlertBanner';
 import LedgerList from './LedgerList';
 import StatePill from './StatePill';
 
@@ -63,6 +64,7 @@ export default function CounterMirror({
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 lg:p-6">
         <main className="min-w-0">
+          <AlertBanner result={banner} />
           <header className="bg-slate-900 px-4 pb-4 pt-4 text-white lg:rounded-2xl">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

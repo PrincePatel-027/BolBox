@@ -3,7 +3,7 @@
 // be merged yet. They are NOT the real ledger.
 import { useState, type ReactNode } from 'react';
 import CounterMirror, { type LedgerSource } from '../components/CounterMirror';
-import type { Lang, PaymentEvent, PspApp, TxnStatus, VoiceState } from '../types';
+import type { Lang, PaymentEvent, PspApp, ResolvedResult, TxnStatus, VoiceState } from '../types';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -199,6 +199,50 @@ function SectionLedgerAndPill({ sample }: { sample: SampleLedger }) {
   );
 }
 
+// ---- T12: AlertBanner ----
+function SectionAlertBanner({ sample }: { sample: SampleLedger }) {
+  const [banner, setBanner] = useState<ResolvedResult | null>(null);
+  const now = () => Date.now();
+  return (
+    <HarnessSection title="T12 AlertBanner — red not-found, amber PENDING with the note, clears after 8 s or next click">
+      <div className="flex flex-wrap gap-2 px-4 py-2">
+        <button
+          type="button"
+          className={btn}
+          onClick={() => setBanner({ kind: 'AMOUNT_NOT_FOUND', paise: 50000, window: { fromMs: now() - 15 * MIN, toMs: now() } })}
+        >
+          ₹500 not found (last 15 min)
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => setBanner({ kind: 'AMOUNT_FOUND', rows: [sampleRow(450, 'PhonePe', 'Test Customer', now(), null, 'PENDING')] })}
+        >
+          ₹450 PENDING match
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => setBanner({ kind: 'SUMMARY', count: 16, paise: 204500, period: 'today_ist' })}
+        >
+          Next result (summary, no banner)
+        </button>
+      </div>
+      <CounterMirror
+        voiceState="SPEAKING_RESPONSE"
+        transcript="BolBox, abhi 500 rupaye aaya kya?"
+        muted={false}
+        lang="hi"
+        highlightIds={[]}
+        banner={banner}
+        onToggleMute={() => {}}
+        onToggleLang={() => {}}
+        source={sample.source}
+      />
+    </HarnessSection>
+  );
+}
+
 export default function HarnessUi() {
   const [sample] = useState(createSampleLedger);
   return (
@@ -206,6 +250,7 @@ export default function HarnessUi() {
       <h2>UI</h2>
       <SectionCounterMirror sample={sample} />
       <SectionLedgerAndPill sample={sample} />
+      <SectionAlertBanner sample={sample} />
     </section>
   );
 }
